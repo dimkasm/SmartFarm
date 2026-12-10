@@ -1,0 +1,35 @@
+﻿ID,Owner,Task,Dependencies,Days,Gate,Due date,Estimated hours,Acceptance,Status
+DB-01,DB,"ER, словарь, ADR snapshot и constraints",G0,1,CP1,2026-12-13,4,"15 таблиц, FK, ER утверждены",Backlog
+DB-02,DB,"001/002 DDL, индексы, миграции",DB-01,1–2,CP1,2026-12-13,6,"fresh apply, constraints tests",Backlog
+DB-03,DB,"Seed/reset, Python scripts",DB-02,2,CP1,2026-12-13,4,"2 теплицы, 4 зоны, 180 л, t0",Backlog
+DB-04,DB,"Ledger, refill/consume, trigger, immutable",DB-02,2–4,CP2,2026-12-15,7,"E08/E09, rollback, retry",Backlog
+DB-05,DB,"Finish procedure, lifecycle invariants",DB-02,3–4,CP2,2026-12-15,4,"E02/E11, unique, finish",Backlog
+DB-06,DB,Latest/overview/harvest views,"DB-02,DB-03",3–4,CP2,2026-12-15,4,"no fan-out, empty cases",Backlog
+DB-07,DB,Zone/planting analytics SQL + fixtures,"DB-04,DB-06",4–5,CP2,2026-12-15,7,E12 known numbers,Backlog
+DB-08,DB,"Course examples, history generator + EXPLAIN","DB-02,DB-07",5–6,CP3,2026-12-17,5,"SQL demo, measured plan",Backlog
+DB-09,DB,"ER final, docs, review/release",DB-01…08,6–7,CP3,2026-12-17,5,"final diagram, evidence",Backlog
+BE-01,BE,"Repo, settings, FastAPI skeleton, db helper",G0,1,CP1,2026-12-13,5,"health, config, tests setup",Backlog
+BE-02,BE,"Compose, migration command, env","DB-02*,BE-01",1–2,CP1,2026-12-13,5,fresh start DB/API/worker placeholder,Backlog
+BE-03,BE,Farm/zones/crops CRUD + DTO,"DB-02*,BE-01",2–3,CP1,2026-12-13,6,"E01,E02 culture CRUD",Backlog
+BE-04,BE,"Plantings, harvest, finish API","DB-05*,BE-03",2–5,CP2,2026-12-15,6,"E02,E11, error mapping",Backlog
+BE-05,BE,"Dashboard, zone/readings endpoints","DB-06*,BE-03",2–3,CP1,2026-12-13,5,"E03, OpenAPI, latest/null",Backlog
+BE-06,BE,"Simulation mode/step/scenario, equipment commands","SIM-02,DB-02",3–5,CP2,2026-12-15,6,"E04,E07, common lock",Backlog
+BE-07,BE,Resources + alerts endpoints,"DB-04*,SIM-05*",4–5,CP2,2026-12-15,4,"E08,E10, retry",Backlog
+BE-08,BE,Reports endpoints and integration,"DB-07*,BE-05",4–5,CP2,2026-12-15,4,"E12, DTO matches",Backlog
+BE-09,BE,"Clean compose, error/log review, release",BE-01…08,6–7,CP3,2026-12-17,6,"clean run, tests, demo",Backlog
+SIM-01,SIM,"Dataclasses, tick math, deterministic RNG",G0,1–2,CP1,2026-12-13,5,model unit tests,Backlog
+SIM-02,SIM,"Hysteresis, MANUAL + safety rules",SIM-01,1–2,CP1,2026-12-13,5,"boundary tests, agreed API policy",Backlog
+SIM-03,SIM,Worker repository + atomic tick,"DB-02*,SIM-02",2–3,CP1,2026-12-13,7,"lock, time, rollback",Backlog
+SIM-04,SIM,Equipment runs + ledger + energy,"DB-04,SIM-03",3–4,CP2,2026-12-15,7,"E05/06/08/09, partial water",Backlog
+SIM-05,SIM,"Scenarios, alerts, offline/recovery","SIM-03,SIM-04",4–5,CP2,2026-12-15,6,"E04/E10, no duplicate alerts",Backlog
+SIM-06,SIM,"Loop, heartbeat, lifecycle in Compose","SIM-03,BE-02",4–5,CP2,2026-12-15,4,"paused heartbeat, restart",Backlog
+SIM-07,SIM,"Golden demo, deterministic history support","SIM-04,SIM-05",5–6,CP3,2026-12-17,5,replay same result,Backlog
+SIM-08,SIM,"Edge cases, performance, review, docs",SIM-01…07,6–7,CP3,2026-12-17,6,integration regression,Backlog
+UI-01,UI,"UX flows, design system, API fixtures",G0,1,CP1,2026-12-13,5,"all 6 pages sketched, mocks",Backlog
+UI-02,UI,"Jinja shell, CSS, nav, mock dashboard","UI-01,BE-01*",1–2,CP1,2026-12-13,5,"desktop layout, template route",Backlog
+UI-03,UI,Farm + crops + plantings forms,"BE-03*,BE-04*",2–3,CP1,2026-12-13,7,"E01/E02, validation/error",Backlog
+UI-04,UI,"Zone graphs, equipment/step/scenario controls","BE-05*,BE-06*",2–5,CP2,2026-12-15,8,E03/E04/E07 live,Backlog
+UI-05,UI,Resource and alert screens,BE-07*,4–5,CP2,2026-12-15,5,"E08/E10, retry key",Backlog
+UI-06,UI,Harvest/finish UI,BE-04*,4–5,CP2,2026-12-15,3,"E11, confirmation",Backlog
+UI-07,UI,Reports + SQL read-only query,"BE-08*,DB-07*",4–5,CP2,2026-12-15,5,"E12, known totals, joins query",Backlog
+UI-08,UI,"UX polish, E2E checklist, screenshots/release",UI-01…07,6–7,CP3,2026-12-17,6,"all paths, empty/offline, demo",Backlog
