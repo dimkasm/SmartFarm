@@ -30,12 +30,14 @@ flowchart TD
 | SIM → DB, BE | Tick algorithm, state transitions, keys, safety | D1 согласование, D2 pure unit tests, D3 tick, D5 integrated |
 | UI → BE | Page→endpoint matrix, fixtures, отсутствующие поля | D2; UI не меняет schema и не хардкодит id |
 | DB → UI, BE | Report queries, view contract, golden numbers | D4 черновик, D5 приемка; SQL с тестовыми данными, API без двойных вычислений |
-| BE → все | compose + migrations lifecycle, shared transaction helper | D2 первая версия; D3 smoke; D6–D7 clean-run |
+| BE → все | Compose, сборка React в образе, миграции, общий transaction helper | D2 первая версия; D3 smoke; D6–D7 clean-run |
 | Все → координатор | PR, тест-лог, blockers, обновленный board | ежедневно |
 
 ## Ветки и изоляция
+
+[Очередь SmartFarm MVP](../specs/001-smartfarm-mvp/tasks.md#очередь-для-четырёх-ролей) задаёт стартовые задачи и владельцев общих файлов, а также отличает подготовку по контракту от приёмки на живой БД. На общем компьютере используйте отдельные worktree, имена Compose-проектов, внешние HTTP-порты и тестовые базы.
 - `main` только проверенный код. `feat/DB-02-schema`, `feat/BE-03-crops`, `feat/SIM-02-rules`, `feat/UI-03-zone` и т.д. Не работать всем в одной ветке. Если AI-агенты работают параллельно на одном компьютере — разные Git worktree; один агент на ветку; не трогать чужие незакоммиченные файлы.
-- D1 создать CODEOWNERS: `sql/` DB, `simulation/` SIM, `app/api/` и `app/services/` BE, `app/web/` UI; общие файлы compose/requirements — BE с review затронутых. Документы — владелец контракта.
+- D1 создать CODEOWNERS: `sql/` DB, `simulation/` SIM, `app/api/` и `app/services/` BE, `frontend/` UI; общие файлы compose/requirements — BE с review затронутых. Документы — владелец контракта.
 - PR ≤1 логической задачи; маленькие PR ежедневно. Заголовок `[ID] ...`; описание: что, почему, как запустить, тесты (команды и фактический вывод), изменения контрактов, риски, скриншот для UI.
 - Автор не утверждает свой PR. Cross-review: DB ↔ BE, SIM ↔ BE/DB для транзакций, UI ↔ BE для DTO; координатор интегрирует. Если конфликт в миграциях — DB решает; не переписывать уже примененную миграцию, добавить новую.
 - Перед merge: unit + relevant integration tests, lint (ruff, согласовать на D1), no secrets, нет изменений чужого контракта без одобрения. Не скрывать провал теста, не заменять assertion заглушкой.

@@ -31,7 +31,7 @@
 | SIM-07 | Golden demo, deterministic history support | SIM-04,SIM-05 | 5–6 | CP3 | 5 | replay same result |
 | SIM-08 | Edge cases, performance, review, docs | SIM-01…07 | 6–7 | CP3 | 6 | integration regression |
 | UI-01 | UX flows, design system, API fixtures | G0 | 1 | CP1 | 5 | all 6 pages sketched, mocks |
-| UI-02 | Jinja shell, CSS, nav, mock dashboard | UI-01,BE-01* | 1–2 | CP1 | 5 | desktop layout, template route |
+| UI-02 | React SPA, CSS, навигация и mock dashboard | UI-01,BE-01* | 1–2 | CP1 | 5 | навигация, адаптивность, прямой переход, сборка |
 | UI-03 | Farm + crops + plantings forms | BE-03*,BE-04* | 2–3 | CP1 | 7 | E01/E02, validation/error |
 | UI-04 | Zone graphs, equipment/step/scenario controls | BE-05*,BE-06* | 2–5 | CP2 | 8 | E03/E04/E07 live |
 | UI-05 | Resource and alert screens | BE-07* | 4–5 | CP2 | 5 | E08/E10, retry key |

@@ -11,7 +11,7 @@
 | Агрегация | SUM/AVG/COUNT, GROUP BY, HAVING | SQL report и контрольная фикстура | DB |
 | Триггеры, процедуры | ledger trigger, refill_water, finish_planting; consume function | E08/E09/E11 + SQL CALL и проверка баланса | DB, SIM |
 | Красивая структура БД | нормализация, PK/FK, ограничения, partial unique, snapshots | ER + DDL | DB |
-| Скрипт/полноценное приложение | Python FastAPI/Jinja2/worker | E01–E13, запись | BE, UI, SIM |
+| Скрипт/полноценное приложение | Python FastAPI и worker, веб-интерфейс React | E01–E13, запись | BE, UI, SIM |
 | Субъективное мнение преподавателя | ясная демонстрация, оригинальная тема | защита | все |
 | Docker | db/backend/worker в Compose | clean start/restart | BE |
 | За пределами курса | window functions, transactions, locks, partial indexes, EXPLAIN ANALYZE | SQL examples/test evidence | DB, SIM |
@@ -24,6 +24,6 @@
 |---|---|
 | BE | FastAPI, Pydantic, модули, обработка исключений, параметризованный SQL, тестирование |
 | SIM | dataclasses/ООП по необходимости, state machine, моделирование, RNG, транзакции, worker, pytest |
-| UI | Jinja2, Python page routes, шаблоны, API client behavior, JS polling, Python/SQL read-only сверка |
+| UI | React/TypeScript, клиентские маршруты, формы, опрос API и Python/SQL read-only сверка |
 
 Не добавлять искусственное наследование только для демонстрации ООП. Уточнить, какие именно конструкции Python оцениваются (например, классы, декораторы, типизация, асинхронность) и при необходимости согласовать изменение P0 до D2.

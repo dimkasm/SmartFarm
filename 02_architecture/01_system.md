@@ -1,10 +1,10 @@
 # 01. Архитектура системы
 
-Модульный монолит + отдельный worker. Один репозиторий, одна PostgreSQL, три контейнера. Python 3.12, PostgreSQL 16, FastAPI, Pydantic, psycopg 3, Jinja2, pytest; фиксировать версии зависимостей на D1, не тратить время на обновления. SQL явно хранится в репозитории. Не использовать ORM как замену обязательным SQL-запросам.
+Модульный монолит + отдельный worker. Один репозиторий, одна PostgreSQL, три контейнера. Веб-клиент на React, TypeScript и Vite. Серверная часть на Python 3.12, FastAPI, Pydantic и psycopg 3. Хранилище — PostgreSQL 16, серверные тесты — pytest. SQL явно хранится в репозитории. Не использовать ORM как замену обязательным SQL-запросам.
 
 ```mermaid
 flowchart LR
-    U[Оператор] --> UI[Jinja2 + JS]
+    U[Оператор] --> UI["React + TypeScript"]
     UI --> API[FastAPI REST]
     API --> S[Сервисы / репозитории Python]
     S --> DB[(PostgreSQL)]
@@ -18,13 +18,17 @@ flowchart LR
 ```text
 smartfarm/
   app/
-    main.py                 # BE, регистрация API и UI
+    main.py                 # BE: REST и раздача сборки SPA
     db.py                   # BE + DB: подключения и транзакции
     api/                    # BE: farm, crops, plantings, controls, resources, reports
     services/               # BE: бизнес-операции
     repositories/           # BE: запросы CRUD и вызовы процедур
     schemas/                # BE: Pydantic DTO
-    web/                    # UI: page routes, templates, static
+  frontend/                 # UI: React + TypeScript + Vite
+    src/                    # страницы, компоненты, клиент API
+    package.json            # команды разработки и сборки
+    package-lock.json       # зафиксированные зависимости
+    dist/                   # результат сборки, вне Git
   simulation/               # SIM: model.py, rules.py, worker.py, repository.py
   sql/
     migrations/             # DB: 001_schema.sql, 002_constraints.sql, 003_routines.sql, 004_views.sql
@@ -39,6 +43,12 @@ smartfarm/
   .env.example
   README.md
 ```
+
+## Граница фронтенда и API
+
+- В режиме разработки Vite обслуживает интерфейс и проксирует `/api/v1` в локальный FastAPI. Клиент использует относительные URL.
+- В Docker сборка React выполняется на этапе сборки образа. FastAPI отдаёт её файлы и `index.html` на шести маршрутах интерфейса, включая прямой переход и обновление `/zones/{id}`. JSON-маршруты `/api/v1` и Swagger `/docs` обслуживаются отдельно, без перенаправления на SPA. Отдельный процесс для фронтенда в Compose не нужен.
+- Бизнес-правила и запись данных принадлежат API, worker и PostgreSQL. Клиент отображает ответы и локальное состояние форм. Сценарии с моками используют тот же формат JSON, что и реальные ответы.
 
 ## Интеграционный контракт
 - DB — единственный владелец DDL и миграций, BE — REST DTO, SIM — алгоритмов, UI — визуального слоя. Изменения межмодульных контрактов только PR с уведомлением затронутых владельцев.
