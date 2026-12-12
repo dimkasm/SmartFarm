@@ -1,0 +1,165 @@
+export type Id = number
+export type SensorKind = 'TEMP' | 'MOISTURE'
+export type SimulationMode = 'PAUSED' | 'RUNNING'
+export type EquipmentMode = 'AUTO' | 'MANUAL'
+export type Scenario = 'NORMAL' | 'DRY' | 'HOT' | 'SENSOR_OFFLINE'
+export type ResourceKind = 'WATER_L' | 'ENERGY_KWH'
+export type PlantingStatus = 'ACTIVE' | 'FINISHED'
+
+export interface Thresholds {
+  moisture_min: number
+  moisture_target: number
+  moisture_max: number
+  temp_min: number
+  temp_target: number
+  temp_max: number
+}
+export interface Crop extends Thresholds {
+  id: Id
+  name: string
+  growth_days: number
+  yield_kg_m2: number
+}
+export interface Planting extends Thresholds {
+  id: Id
+  zone_id: Id
+  crop_id: Id
+  crop_name: string
+  quantity: number
+  planted_at: string
+  expected_at: string
+  finished_at: string | null
+  status: PlantingStatus
+  expected_kg: number
+  area_m2_snapshot: number
+}
+export interface Zone {
+  id: Id
+  greenhouse_id: Id
+  name: string
+  area_m2: number
+  active_planting_id: Id | null
+}
+export interface Farm {
+  id: Id
+  name: string
+  greenhouses: { id: Id; name: string; zones: Zone[] }[]
+}
+export interface Reading {
+  sensor_id: Id
+  kind: SensorKind
+  measured_at: string
+  value: number
+}
+export interface Sensor {
+  id: Id
+  kind: SensorKind
+  status: 'ONLINE' | 'OFFLINE'
+  value: number | null
+  measured_at: string | null
+  is_stale: boolean
+}
+export interface Equipment {
+  id: Id
+  zone_id: Id
+  kind: 'PUMP' | 'FAN'
+  mode: EquipmentMode
+  is_on: boolean
+  manual_requested: boolean
+  power_kw: number
+  flow_l_min: number
+}
+export interface ZoneOverview extends Zone {
+  greenhouse_name: string
+  scenario: Scenario
+  planting: Planting | null
+  sensors: Sensor[]
+  equipment: Equipment[]
+  active_alert_count: number
+}
+export interface SimState {
+  simulated_at: string
+  mode: SimulationMode
+  pending_step: boolean
+  tick_no: number
+  heartbeat_at: string | null
+  worker_alive: boolean
+}
+export interface Resources {
+  water_l: number
+  water_price_per_l: number
+  energy_price_per_kwh: number
+}
+export interface DashboardData {
+  simulation: SimState
+  resources: Resources
+  zones: ZoneOverview[]
+  active_alert_count: number
+}
+export interface Movement {
+  id: Id
+  kind: ResourceKind
+  direction: 'REFILL' | 'USE'
+  quantity: number
+  unit_price: number
+  occurred_at: string
+  run_id: Id | null
+  zone_id: Id | null
+  operation_key: string
+}
+export interface Alert {
+  id: Id
+  farm_id: Id
+  zone_id: Id | null
+  code: 'WATER_EMPTY' | 'SENSOR_OFFLINE_MOISTURE' | 'SENSOR_OFFLINE_TEMP' | 'LOW_MOISTURE' | 'HIGH_TEMP'
+  severity: 'WARNING' | 'CRITICAL'
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'
+  opened_at: string
+  acknowledged_at: string | null
+  resolved_at: string | null
+}
+export interface Harvest {
+  id: Id
+  planting_id: Id
+  harvested_at: string
+  total_kg: number
+  waste_kg: number
+  good_kg: number
+}
+export interface ReportTotals {
+  water_l: number
+  energy_kwh: number
+  resource_cost: number
+  good_kg: number
+  waste_kg: number
+  pump_runtime_min: number
+  fan_runtime_min: number
+  readings_count: number
+  out_of_range_count: number
+  out_of_range_pct: number | null
+}
+export interface ZoneReport extends ReportTotals {
+  zone_id: Id
+  zone_name: string
+}
+export interface ZonesReport {
+  from: string
+  to: string
+  items: ZoneReport[]
+  totals: ReportTotals
+}
+export interface PlantingReport {
+  planting_id: Id
+  zone_id: Id
+  crop_name: string
+  status: PlantingStatus
+  expected_kg: number
+  good_kg: number
+  waste_kg: number
+  yield_kg_m2: number
+  completion_pct: number
+  planted_at: string
+  finished_at: string | null
+}
+export interface Items<T> { items: T[] }
+export interface Page<T> extends Items<T> { total: number }

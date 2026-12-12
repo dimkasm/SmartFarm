@@ -1,0 +1,98 @@
+import { Droplets, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { endpoint, isDemo, mutate } from '../api/client'
+import { useAction, useResource } from '../api/hooks'
+import type { Movement, Page, Resources, ZoneOverview } from '../api/types'
+import { PeriodFilter } from '../components/PeriodFilter'
+import { recentPeriod } from '../period'
+import type { Period } from '../period'
+import { Badge, Empty, Field, Loading, Notice, PageTitle, Pagination, Panel } from '../components/ui'
+import { number, timestamp } from '../format'
+
+type RefillOperation = { quantity: number; key: string }
+const refillKey = `smartfarm.refill.${isDemo ? 'demo' : 'api'}`
+
+function savedOperation(): RefillOperation | undefined {
+  const raw = sessionStorage.getItem(refillKey)
+  if (!raw) return undefined
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (value && typeof value === 'object' && 'quantity' in value && 'key' in value
+      && typeof value.quantity === 'number' && value.quantity > 0 && typeof value.key === 'string') {
+      return { quantity: value.quantity, key: value.key }
+    }
+  } catch {
+    sessionStorage.removeItem(refillKey)
+  }
+  return undefined
+}
+
+export function ResourcesPage({ simulatedAt, zones, refreshOverview }: { simulatedAt?: string; zones: ZoneOverview[]; refreshOverview: () => void }) {
+  const resources = useResource<Resources>('/resources', 2500)
+  const [selection, setSelection] = useState<Period>()
+  const [kind, setKind] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [saved] = useState(savedOperation)
+  const [amount, setAmount] = useState(saved ? String(saved.quantity) : '')
+  const [success, setSuccess] = useState<string>()
+  const operation = useRef(saved)
+  const action = useAction()
+  const period = selection ?? (simulatedAt ? recentPeriod(simulatedAt) : undefined)
+  const limit = 20
+  const journal = useResource<Page<Movement>>(period ? endpoint('/resources/movements', { ...period, kind, offset, limit }) : null, 2500)
+
+  async function refill(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const quantity = Number(amount)
+    if (!Number.isFinite(quantity) || quantity <= 0) return
+    if (operation.current?.quantity !== quantity) {
+      operation.current = { quantity, key: crypto.randomUUID() }
+      sessionStorage.setItem(refillKey, JSON.stringify(operation.current))
+    }
+    const key = operation.current.key
+    setSuccess(undefined)
+    const completed = await action.run(async () => {
+      const updated = await mutate<{ water_l: number; quantity_l: number }>('/resources/water/refill', 'POST', { quantity_l: quantity, operation_key: key })
+      resources.update((previous) => ({ ...previous, water_l: updated.water_l }))
+      setSuccess(`Добавлено ${number(updated.quantity_l, 4)} л воды.`)
+    })
+    if (completed) {
+      operation.current = undefined
+      sessionStorage.removeItem(refillKey)
+      setAmount('')
+      resources.refresh(); setOffset(0); journal.refresh(); refreshOverview()
+    }
+  }
+
+  return <>
+    <PageTitle title="Ресурсы" description="Остаток воды, пополнения и расход оборудования." />
+    <Notice message={resources.error} retry={resources.refresh} stale={!!resources.data} />
+    <div className="stack">
+      <div className="two">
+        <Panel title="Вода в баке"><div className="headline-metric"><span className="metric-icon"><Droplets size={23} /></span><strong>{number(resources.data?.water_l)} <small>л</small></strong></div>
+          {resources.data && <p className="muted">Вода {number(resources.data.water_price_per_l, 4)} ₽/л · Энергия {number(resources.data.energy_price_per_kwh, 4)} ₽/кВт·ч</p>}
+          {resources.loading && <Loading />}
+        </Panel>
+        <Panel title="Пополнить бак"><form className="filters" onSubmit={(event) => void refill(event)}><Field label="Объём, л"><input type="number" step="any" min="0.0001" value={amount} onChange={(event) => { setAmount(event.target.value); setSuccess(undefined) }} required placeholder="50" /></Field>
+          <button className="button primary" disabled={action.pending}><Plus size={17} />Пополнить</button></form>
+          <Notice message={action.error} />{success && <p className="success" role="status">{success}</p>}
+        </Panel>
+      </div>
+      <Panel title="Журнал движений">
+        {period && <PeriodFilter period={period} onApply={(value) => { setSelection(value); setOffset(0) }}>
+          <Field label="Ресурс"><select aria-label="Ресурс" value={kind} onChange={(event) => { setKind(event.target.value); setOffset(0) }}><option value="">Все ресурсы</option><option value="WATER_L">Вода</option><option value="ENERGY_KWH">Энергия</option></select></Field>
+        </PeriodFilter>}
+        <Notice message={journal.error} retry={journal.refresh} stale={!!journal.data} />
+        {journal.loading && <Loading />}
+        {journal.data && (journal.data.items.length ? <>
+          <div className="table-scroll"><table><thead><tr><th>Время, UTC</th><th>Операция</th><th>Зона</th><th>Объём</th><th>Тариф, ₽</th></tr></thead><tbody>
+            {journal.data.items.map((movement) => <tr key={movement.id}><td>{timestamp(movement.occurred_at)}</td><td><Badge tone={movement.direction === 'REFILL' ? 'good' : 'default'}>{movement.direction === 'REFILL' ? 'Пополнение воды' : movement.kind === 'WATER_L' ? 'Расход воды' : 'Потребление энергии'}</Badge></td>
+              <td>{movement.zone_id === null ? 'Ферма' : zones.find((zone) => zone.id === movement.zone_id)?.name ?? movement.zone_id}</td><td>{movement.direction === 'REFILL' ? '+' : movement.kind === 'WATER_L' ? '−' : ''}{number(movement.quantity, 4)} {movement.kind === 'WATER_L' ? 'л' : 'кВт·ч'}</td><td>{number(movement.unit_price, 4)}</td></tr>)}
+          </tbody></table></div>
+          <Pagination offset={offset} limit={limit} total={journal.data.total} onChange={setOffset} />
+        </> : <Empty title="Движений за этот период нет" detail="Выберите другой диапазон или тип ресурса." />)}
+      </Panel>
+    </div>
+  </>
+}
