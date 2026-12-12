@@ -17,7 +17,7 @@ npm --prefix frontend run dev
 
 ## После реализации Compose и базы
 
-Понадобятся Docker с Compose, локальный порт 8000 и переменные из `.env.example`. Создать `.env` из примера при первом запуске, затем:
+Понадобятся Docker с Compose, локальный порт 8000 и переменные из `.env.example`. После реализации входа создать локальные учётные данные и ключ по [контракту](../../02_architecture/05_authentication.md). Создать `.env` из примера при первом запуске, затем:
 
 ```sh
 docker compose up --build -d
@@ -25,7 +25,7 @@ docker compose ps
 curl -fsS http://127.0.0.1:8000/api/v1/health
 ```
 
-Ожидание: healthy backend, работающий worker, JSON `{"status":"ok","db":true}`. Обзор показывает 2 теплицы, 4 зоны, 180 л воды и модельную паузу в 08:00 UTC. Прямой переход на `/zones/1` и обновление страницы открывают экран зоны. У неизвестного API-пути JSON 404.
+Ожидание: healthy backend, работающий worker, JSON `{"status":"ok","db":true}`. После входа обзор показывает 2 теплицы, 4 зоны, 180 л воды и модельную паузу в 08:00 UTC. Прямой переход на `/zones/1` и обновление страницы открывают экран зоны. У неизвестного API-пути JSON 404.
 
 ## Проверка сценариев
 
@@ -46,4 +46,4 @@ curl -fsS http://127.0.0.1:8000/api/v1/health
 docker compose exec -T backend python -m pytest tests/unit tests/contract tests/integration
 ```
 
-Для E2E пройти [E01–E13](../../04_quality/01_test_plan.md) по [релизному чек-листу](../../04_quality/03_demo_release.md). Фиксировать SHA, команду, PASS/FAIL и доказательство. Нагрузочную историю и SQL-примеры также запускать на тестовой БД.
+Для E2E пройти [E01–E15](../../04_quality/01_test_plan.md) по [релизному чек-листу](../../04_quality/03_demo_release.md). Фиксировать SHA, команду, PASS/FAIL и доказательство. Нагрузочную историю и SQL-примеры также запускать на тестовой БД.

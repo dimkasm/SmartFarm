@@ -17,6 +17,7 @@ BE-06,BE,"Simulation mode/step/scenario, equipment commands","SIM-02,DB-02",3–
 BE-07,BE,Resources + alerts endpoints,"DB-04*,SIM-05*",4–5,CP2,2026-12-15,4,"E08,E10, retry",Backlog
 BE-08,BE,Reports endpoints and integration,"DB-07*,BE-05",4–5,CP2,2026-12-15,4,"E12, DTO matches",Backlog
 BE-09,BE,"Clean compose, error/log review, release",BE-01…08,6–7,CP3,2026-12-17,6,"clean run, tests, demo",Backlog
+BE-10,BE,"JWT login, конфигурация и защита REST","BE-01,BE-02",4–5,CP2,2026-12-15,5,"E14/E15, 401 и лимит попыток",Backlog
 SIM-01,SIM,"Dataclasses, tick math, deterministic RNG",G0,1–2,CP1,2026-12-13,5,model unit tests,Backlog
 SIM-02,SIM,"Hysteresis, MANUAL + safety rules",SIM-01,1–2,CP1,2026-12-13,5,"boundary tests, agreed API policy",Backlog
 SIM-03,SIM,Worker repository + atomic tick,"DB-02*,SIM-02",2–3,CP1,2026-12-13,7,"lock, time, rollback",Backlog
@@ -33,3 +34,4 @@ UI-05,UI,Resource and alert screens,BE-07*,4–5,CP2,2026-12-15,5,"E08/E10, retr
 UI-06,UI,Harvest/finish UI,BE-04*,4–5,CP2,2026-12-15,3,"E11, confirmation",Backlog
 UI-07,UI,Reports + SQL read-only query,"BE-08*,DB-07*",4–5,CP2,2026-12-15,5,"E12, known totals, joins query",Backlog
 UI-08,UI,"UX polish, E2E checklist, screenshots/release",UI-01…07,6–7,CP3,2026-12-17,6,"all paths, empty/offline, demo",Backlog
+UI-09,UI,"Экран входа, сессия React и Bearer","UI-02,BE-10*",4–5,CP2,2026-12-15,3,"E14/E15, прямой вход, выход и истечение",Backlog

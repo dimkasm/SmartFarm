@@ -8,9 +8,14 @@
 ```
 404 NOT_FOUND; 422 VALIDATION_ERROR (включая Pydantic); 409 ZONE_OCCUPIED, HISTORY_EXISTS, MODE_CONFLICT, SENSOR_OFFLINE, WATER_EMPTY, STEP_PENDING, INVALID_STATE, DUPLICATE_NAME, IDEMPOTENCY_CONFLICT; 500 INTERNAL_ERROR без SQL stack trace. Сопоставлять SQLSTATE (unique/FK/check) с доменной ошибкой.
 
+## Вход и защита запросов
+
+Публичные REST-маршруты: `POST /auth/login` и `GET /health`. Остальные запросы требуют `Authorization: Bearer <access_token>`. Некорректный JWT или отсутствие заголовка дают `401 UNAUTHORIZED` до чтения или изменения предметных данных. [JWT, настройки и ответы входа](05_authentication.md)
+
 ## Ресурсы и формы
 | Method + path | Body / query | Success |
 |---|---|---|
+| POST `/auth/login` | `{username,password}` | 200 `{access_token,token_type,expires_in}`; 401/422/429 при отказе |
 | GET `/farm` | — | farm `{id,name,greenhouses:[{id,name,zones:[{id,name,area_m2,active_planting_id}]}]}` |
 | POST `/zones` | `{greenhouse_id,name,area_m2}` | Zone `{id,greenhouse_id,name,area_m2,active_planting_id}` |
 | PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone; area change только без истории |

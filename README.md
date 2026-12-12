@@ -9,11 +9,11 @@
 
 - [Спецификация MVP](specs/001-smartfarm-mvp/spec.md) описывает сценарии и критерии приёмки. [Чек-лист требований](specs/001-smartfarm-mvp/checklists/requirements.md) фиксирует проверку перед планированием.
 - [План реализации](specs/001-smartfarm-mvp/plan.md) описывает технические решения и этапы. [Задачи Spec Kit](specs/001-smartfarm-mvp/tasks.md) связывают порядок реализации с ID командного backlog.
-- `frontend/` содержит стартовый проект React.
+- `frontend/` содержит React-интерфейс с демонстрационными данными и клиентом REST.
 - `.specify/` содержит шаблоны и скрипты Spec Kit. [Архитектура](02_architecture/01_system.md) связывает требования с React, FastAPI, Python-worker и PostgreSQL.
 - `01_product/`, `02_architecture/`, `03_execution/`, `04_quality/` и `05_agents/` содержат предметные правила, контракты, план работ, проверки и ролевые промпты.
 
-## Локальный запуск каркаса React
+## Локальный запуск React
 
 Из корня репозитория:
 
@@ -22,7 +22,15 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Проверки: `npm --prefix frontend run lint` и `npm --prefix frontend run build`. Бэкенд и экраны MVP описаны в спецификации. Локальный прокси Vite ожидает API на `127.0.0.1:8000`.
+Откройте адрес из вывода Vite. В деморежиме доступны все шесть экранов и действия с данными в памяти вкладки. Перезагрузка возвращает демо к исходному состоянию.
+
+Чтобы подключить FastAPI, запустите `VITE_DATA_SOURCE=api npm --prefix frontend run dev`. По умолчанию прокси обращается к `127.0.0.1:8000`. Другой адрес задаётся через `VITE_API_TARGET`. Продакшен-сборка использует относительный `/api/v1`.
+
+Проверки: `npm --prefix frontend run lint` и `npm --prefix frontend run build`. [Маршруты интерфейса](docs/ui_routes.md) · [Браузерная приёмка](tests/e2e/acceptance.md).
+
+Скриншоты: [обзор](docs/screenshots/dashboard.png), [зона](docs/screenshots/zone.png), [отчёты](docs/screenshots/reports.png).
+
+Экран входа и клиентская сессия реализованы. Для демо используйте имя `operator` и пароль `demo`. В режиме API используются учётные данные из настроек FastAPI. Защита маршрутов FastAPI входит в BE-10. [ТЗ на вход](02_architecture/05_authentication.md)
 
 ## Как пользоваться пакетом
 1. Все читают `01_product/01_scope.md`, затем `03_execution/01_workflow.md`.
@@ -45,18 +53,19 @@ npm --prefix frontend run dev
 | Файл | Что внутри |
 |---|---|
 | `01_product/01_scope.md` | Точная граница MVP, правила продукта, что НЕ делаем |
-| `01_product/02_user_stories.md` | 20 User Stories с критериями приемки |
-| `01_product/03_use_cases.md` | 10 Use Cases: актеры, предусловия, основные/альтернативные потоки |
+| `01_product/02_user_stories.md` | 21 User Story с критериями приемки |
+| `01_product/03_use_cases.md` | 11 Use Cases: актеры, предусловия, основные/альтернативные потоки |
 | `01_product/04_ui_spec.md` | Экраны, состояния, прототипы и UX |
 | `02_architecture/01_system.md` | Архитектура, единый репозиторий, поток данных, симуляция |
 | `02_architecture/02_database.md` | 15 таблиц, ER, ключи, ограничения, процедуры, SQL-демо |
 | `02_architecture/03_api.md` | REST-контракт, JSON, ошибки, моки, правила интеграции |
 | `02_architecture/04_simulation.md` | Модель, правила, детерминированность, сценарии |
+| `02_architecture/05_authentication.md` | JWT-вход оператора, защита REST и поведение сессии |
 | `03_execution/01_workflow.md` | Мультиагентный процесс, DAG, обмен артефактами, PR и гейты |
 | `03_execution/02_backlog.md` | Задачи с ID, часами, зависимостями и приемкой |
 | `03_execution/03_calendar.md` | Ежедневный план на 7 дней |
 | `03_execution/04_checkpoints.md` | Чек-листы CP1–CP3 по ролям, приемка, отчеты и fallback |
-| `03_execution/05_task_board.csv` | 34 задачи для переноса в трекер: владелец, срок, гейт, зависимости, приемка |
+| `03_execution/05_task_board.csv` | 36 задач для переноса в трекер: владелец, срок, гейт, зависимости, приемка |
 | `03_execution/roles/` | Персональные ТЗ для четырех человек |
 | `04_quality/01_test_plan.md` | Unit, integration, E2E, отказоустойчивость, тест-данные |
 | `04_quality/02_course_requirements.md` | Матрица требований методички и доказательств |
