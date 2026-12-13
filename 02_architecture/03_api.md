@@ -42,7 +42,7 @@
 | GET `/resources` | — | `{water_l,water_price_per_l,energy_price_per_kwh}` |
 | POST `/resources/water/refill` | `{quantity_l,operation_key}` (UUID) | `{water_l,movement_id,quantity_l}` 200. При retry возвращаются исходные movement_id и quantity_l, water_l — текущий |
 | GET `/resources/movements` | `from,to,kind?,limit=100,offset=0` | items Movement, total; DESC |
-| GET `/alerts` | `active_only=true,limit=100,offset=0` | items Alert, total; newest first |
+| GET `/alerts` | `active_only=true,limit=100,offset=0,zone_id?,severity?`. Для событий всей фермы `zone_id=farm` | items Alert, total; newest first |
 | POST `/alerts/{id}/ack` | `{}` | Alert (ACKNOWLEDGED; повтор ack идемпотентен) |
 | GET `/reports/zones` | `from,to,zone_id?` | `{from,to,items:[ZoneReport],totals:ZoneReportTotals}` |
 | GET `/reports/plantings` | `from,to,zone_id?` | items PlantingReport (whole-cycle metrics) |

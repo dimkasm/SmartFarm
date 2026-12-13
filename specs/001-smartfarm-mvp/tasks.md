@@ -8,85 +8,93 @@
 
 ## Фаза 1. Подготовка
 
-- [ ] T001 [P] DB-01 — Уточнить владельцев ограничений, ER и сигнатуры routines в `docs/er.md` и `docs/decisions/001-data-contract.md` по [схеме](../../02_architecture/02_database.md). Подтвердить 15 таблиц и общее правило блокировок.
-- [ ] T002 [P] BE-01 — Зафиксировать Python 3.12, зависимости FastAPI/Pydantic/psycopg/pytest, настройки, `HTTP_PORT` для локального порта и раздельные `DATABASE_URL` и `TEST_DATABASE_URL` в `requirements.txt`, `.env.example`, `app/settings.py`. Подготовить загрузку настроек без секретов в логах.
+- [x] T001 [P] DB-01 — Уточнить владельцев ограничений, ER и сигнатуры routines в `docs/er.md` и `docs/decisions/001-data-contract.md` по [схеме](../../02_architecture/02_database.md). Подтвердить 15 таблиц и общее правило блокировок.
+- [x] T002 [P] BE-01 — Зафиксировать Python 3.12, зависимости FastAPI/Pydantic/psycopg/pytest, настройки, `HTTP_PORT` для локального порта и раздельные `DATABASE_URL` и `TEST_DATABASE_URL` в `requirements.txt`, `.env.example`, `app/settings.py`. Подготовить загрузку настроек без секретов в логах.
 - [x] T003 [P] UI-01 — Описать связь шести страниц с API и подготовить фикстуры для loading, empty, offline и ошибок в `frontend/src/api/fixtures.ts` и `docs/ui_routes.md`. Поля взять из [REST-контракта](../../02_architecture/03_api.md).
-- [ ] T004 BE-02 — Подготовить `Dockerfile`, `compose.yaml`, `scripts/start_backend.sh` и runner версионированных миграций в `scripts/migrate.py`. Сборка React через npm lockfile, PostgreSQL 16 с томом и healthcheck, startup миграции и seed, backend на localhost через `HTTP_PORT`, отдельные ресурсы по имени Compose-проекта, worker после backend readiness.
+- [x] T004 BE-02 — Подготовить `Dockerfile`, `compose.yaml`, `scripts/start_backend.sh` и runner версионированных миграций в `scripts/migrate.py`. Сборка React через npm lockfile, PostgreSQL 16 с томом и healthcheck, startup миграции и seed, backend на localhost через `HTTP_PORT`, отдельные ресурсы по имени Compose-проекта, worker после backend readiness.
 - [x] T005 [P] UI-02 — Расширить существующую точку React в `frontend/src/main.tsx`, `frontend/src/App.tsx` и `frontend/src/styles.css`: регистрация шести путей и стартовых компонентов в `frontend/src/pages/`, общий клиент в `frontend/src/api/client.ts`, настраиваемый адрес локального API через `VITE_API_TARGET` в `frontend/vite.config.ts`, общая оболочка, адаптивность 768–1280 px и dashboard на fixtures.
 
 ## Фаза 2. Общая основа
 
-- [ ] T006 DB-02 — Реализовать 15 таблиц, FK, CHECK и частичные UNIQUE в `sql/migrations/001_schema.sql` и `sql/migrations/002_constraints.sql`. Применить [ограничения каждой сущности](data-model.md#модель-данных-smartfarm), включая одну ACTIVE посадку, один открытый запуск и одно активное событие на код и область.
-- [ ] T007 DB-04 — Реализовать `refill_water`, `consume_water`, баланс и неизменяемость журнала в `sql/migrations/003_routines.sql`. Проверять ключ до INSERT; `quantity > 0`, `unit_price ≥ 0`, REFILL только WATER_L без запуска, USE с запуском, энергия только USE, баланс ≥ 0. Провести smoke до seed.
-- [ ] T008 DB-03 — Реализовать `sql/seed.sql` и `scripts/seed.py`. Seed 42, tick 0, PAUSED, AUTO, A/B/C по 20 растений, D свободна, 8 чтений на t0, начальные 180 л через REFILL. Обычный запуск применяет seed один раз, явный reset требует подтверждения.
-- [ ] T009 [P] BE-01 — Собрать приложение, роутеры, подключения, общий lock и обработчик ошибок в `app/main.py`, `app/db.py`, `app/errors.py`, `app/api/health.py`. Проверить JSON error envelope, 503 при потере БД, SPA assets и маршруты с отдельными API/Swagger.
-- [ ] T010 DB-02/DB-03 — Настроить PostgreSQL-фикстуры и smoke в `tests/conftest.py`, `tests/integration/test_migrations.py`. Проверить отдельный DSN, первичное/повторное применение, CHECK/FK/UNIQUE, seed и отсутствие повторного пополнения.
-- [ ] T011 [P] DB-06 — Создать latest/overview в `sql/migrations/004_views.sql` и проверить их в `tests/integration/test_views.py`. Датчики без readings остаются в ответе, `is_on` следует из открытого запуска, снимок без дубликатов.
+- [x] T006 DB-02 — Реализовать 15 таблиц, FK, CHECK и частичные UNIQUE в `sql/migrations/001_schema.sql` и `sql/migrations/002_constraints.sql`. Применить [ограничения каждой сущности](data-model.md#модель-данных-smartfarm), включая одну ACTIVE посадку, один открытый запуск и одно активное событие на код и область.
+- [x] T007 DB-04 — Реализовать `refill_water`, `consume_water`, баланс и неизменяемость журнала в `sql/migrations/003_routines.sql`. Проверять ключ до INSERT; `quantity > 0`, `unit_price ≥ 0`, REFILL только WATER_L без запуска, USE с запуском, энергия только USE, баланс ≥ 0. Провести smoke до seed.
+- [x] T008 DB-03 — Реализовать `sql/seed.sql` и `scripts/seed.py`. Seed 42, tick 0, PAUSED, AUTO, A/B/C по 20 растений, D свободна, 8 чтений на t0, начальные 180 л через REFILL. Обычный запуск применяет seed один раз, явный reset требует подтверждения.
+- [x] T009 [P] BE-01 — Собрать приложение, роутеры, подключения, общий lock и обработчик ошибок в `app/main.py`, `app/db.py`, `app/errors.py`, `app/api/health.py`. Проверить JSON error envelope, 503 при потере БД, SPA assets и маршруты с отдельными API/Swagger.
+- [x] T010 DB-02/DB-03 — Настроить PostgreSQL-фикстуры и smoke в `tests/conftest.py`, `tests/integration/test_migrations.py`. Проверить отдельный DSN, первичное/повторное применение, CHECK/FK/UNIQUE, seed и отсутствие повторного пополнения.
+- [x] T011 [P] DB-06 — Создать latest/overview в `sql/migrations/004_views.sql` и проверить их в `tests/integration/test_views.py`. Датчики без readings остаются в ответе, `is_on` следует из открытого запуска, снимок без дубликатов.
 
 ## Фаза 3. US1 — мониторинг и автоматика (приоритет 1)
 
 **Независимая проверка.** Чистый seed → dashboard → один шаг → 08:05, 175 л, насос A, вентилятор B. Пройти E03–E07, проверить отсутствие readings при offline и частичный расход.
 
-- [ ] T012 [P] [US1] BE-05/BE-06 — Описать ожидаемые ответы для dashboard/readings/step/режимов и ошибок в `tests/contract/test_simulation_api.py`. Проверить null и stale, сортировку, лимит 10 000, 202, 409 и 422.
-- [ ] T013 [P] [US1] SIM-01 — Реализовать формулы и воспроизводимый RNG seed/tick/zone в `simulation/model.py` с тестами в `tests/unit/test_model.py`: диапазоны среды, эффект воды/вентиляции и повторяемость.
-- [ ] T014 [US1] SIM-02 — Реализовать `simulation/rules.py` и `tests/unit/test_rules.py`: пороги включения/выключения включительны, между ними сохраняется состояние, AUTO/MANUAL подчиняются ограничениям на посадку, датчик и воду.
-- [ ] T015 [US1] SIM-03 — Реализовать атомарный тик в `simulation/tick.py` и `simulation/repository.py`, проверить `tests/integration/test_tick.py`. Первый lock по state, t1 = t0 + 5 минут, показания исправных датчиков, pending сбрасывается только при commit, пауза без pending сохраняет t0.
-- [ ] T016 [P] [US1] BE-05 — Реализовать dashboard, zone overview и readings в `app/api/monitoring.py`, `app/schemas/monitoring.py`, `app/repositories/monitoring.py`. Читать согласованный снимок, отдавать [DTO и диапазоны](contracts/web.md#наблюдаемое-поведение).
-- [ ] T017 [P] [US1] BE-06 — Реализовать GET simulation и POST step в `app/api/simulation.py`, `app/schemas/simulation.py`, `app/services/simulation.py`. Применить общий lock, 202 pending, 409 при RUNNING и при повторном ожидающем шаге.
-- [ ] T018 [US1] SIM-06 — Собрать `simulation/worker.py` и `tests/integration/test_worker.py`: живой шаг для CP1, реальный heartbeat на паузе, один активный цикл, backoff/reconnect и остановка по SIGTERM. Убедиться, что рестарт сохраняет tick.
-- [ ] T019 [US1] UI-04 — Подключить live dashboard, историю зоны и одиночный шаг в `frontend/src/pages/Dashboard.tsx`, `frontend/src/pages/Zone.tsx`. Опрос без наложения, stale и empty, pending до реального продвижения времени.
-- [ ] T020 [US1] SIM-04 — Реализовать открытие и закрытие запусков и ресурсный учёт в `simulation/operations.py`, подключить в `simulation/tick.py` и проверить в `tests/integration/test_equipment_usage.py`. Расход в t0, эффект от списанных литров, время частичного полива, энергию посчитать по фактической длительности, остановить насос на цели или при пустом баке. E05/E06 проверяют полив и охлаждение.
-- [ ] T021 [US1] SIM-05 — Реализовать `simulation/scenarios.py`, `simulation/alerts.py`, подключить их в `simulation/tick.py` и добавить `tests/integration/test_scenarios.py`. NORMAL/DRY/HOT/SENSOR_OFFLINE, одноразовый вход в DRY/HOT, пропуск влажности при OFFLINE, строгие границы LOW/HIGH, дедупликация и восстановление.
-- [ ] T022 [US1] BE-06 — Завершить mode/scenario и команды оборудования в `app/api/simulation.py`, `app/api/equipment.py`, `app/services/equipment.py`. RUNNING при pending даёт 409, смена режима закрывает прежний запуск, MANUAL ON проверяет свежесть и запас, повтор ON не дублирует запуск. Проверить E07.
-- [ ] T023 [US1] UI-04 — Добавить запуск, паузу, сценарии и AUTO/MANUAL в `frontend/src/pages/Dashboard.tsx`, `frontend/src/pages/Zone.tsx`, `frontend/src/components/EquipmentControls.tsx`. Показывать параметры, текущий статус и ошибки с сохранением введённых значений.
-- [ ] T024 [US1] SIM-07 — Выполнить демо с первым шагом и повторный прогон в `tests/integration/test_replay.py`; результаты E03–E07 внести в `docs/evidence/us1.md`. Демо и первичный replay нужны к CP2. Финальный replay входит в T043.
+- [x] T012 [P] [US1] BE-05/BE-06 — Описать ожидаемые ответы для dashboard/readings/step/режимов и ошибок в `tests/contract/test_simulation_api.py`. Проверить null и stale, сортировку, лимит 10 000, 202, 409 и 422.
+- [x] T013 [P] [US1] SIM-01 — Реализовать формулы и воспроизводимый RNG seed/tick/zone в `simulation/model.py` с тестами в `tests/unit/test_model.py`: диапазоны среды, эффект воды/вентиляции и повторяемость.
+- [x] T014 [US1] SIM-02 — Реализовать `simulation/rules.py` и `tests/unit/test_rules.py`: пороги включения/выключения включительны, между ними сохраняется состояние, AUTO/MANUAL подчиняются ограничениям на посадку, датчик и воду.
+- [x] T015 [US1] SIM-03 — Реализовать атомарный тик в `simulation/tick.py` и `simulation/repository.py`, проверить `tests/integration/test_tick.py`. Первый lock по state, t1 = t0 + 5 минут, показания исправных датчиков, pending сбрасывается только при commit, пауза без pending сохраняет t0.
+- [x] T016 [P] [US1] BE-05 — Реализовать dashboard, zone overview и readings в `app/api/monitoring.py`, `app/schemas/monitoring.py`, `app/repositories/monitoring.py`. Читать согласованный снимок, отдавать [DTO и диапазоны](contracts/web.md#наблюдаемое-поведение).
+- [x] T017 [P] [US1] BE-06 — Реализовать GET simulation и POST step в `app/api/simulation.py`, `app/schemas/simulation.py`, `app/services/simulation.py`. Применить общий lock, 202 pending, 409 при RUNNING и при повторном ожидающем шаге.
+- [x] T018 [US1] SIM-06 — Собрать `simulation/worker.py` и `tests/integration/test_worker.py`: живой шаг для CP1, реальный heartbeat на паузе, один активный цикл, backoff/reconnect и остановка по SIGTERM. Убедиться, что рестарт сохраняет tick.
+- [x] T019 [US1] UI-04 — Подключить live dashboard, историю зоны и одиночный шаг в `frontend/src/pages/Dashboard.tsx`, `frontend/src/pages/Zone.tsx`. Опрос без наложения, stale и empty, pending до реального продвижения времени.
+- [x] T020 [US1] SIM-04 — Реализовать открытие и закрытие запусков и ресурсный учёт в `simulation/operations.py`, подключить в `simulation/tick.py` и проверить в `tests/integration/test_equipment_usage.py`. Расход в t0, эффект от списанных литров, время частичного полива, энергию посчитать по фактической длительности, остановить насос на цели или при пустом баке. E05/E06 проверяют полив и охлаждение.
+- [x] T021 [US1] SIM-05 — Реализовать `simulation/scenarios.py`, `simulation/alerts.py`, подключить их в `simulation/tick.py` и добавить `tests/integration/test_scenarios.py`. NORMAL/DRY/HOT/SENSOR_OFFLINE, одноразовый вход в DRY/HOT, пропуск влажности при OFFLINE, строгие границы LOW/HIGH, дедупликация и восстановление.
+- [x] T022 [US1] BE-06 — Завершить mode/scenario и команды оборудования в `app/api/simulation.py`, `app/api/equipment.py`, `app/services/equipment.py`. RUNNING при pending даёт 409, смена режима закрывает прежний запуск, MANUAL ON проверяет свежесть и запас, повтор ON не дублирует запуск. Проверить E07.
+- [x] T023 [US1] UI-04 — Добавить запуск, паузу, сценарии и AUTO/MANUAL в `frontend/src/pages/Dashboard.tsx`, `frontend/src/pages/Zone.tsx`, `frontend/src/components/EquipmentControls.tsx`. Показывать параметры, текущий статус и ошибки с сохранением введённых значений.
+- [x] T024 [US1] SIM-07 — Выполнить демо с первым шагом и повторный прогон в `tests/integration/test_replay.py`; результаты E03–E07 внести в `docs/evidence/us1.md`. Демо и первичный replay нужны к CP2. Финальный replay входит в T043.
 
 ## Фаза 4. US2 — посадки и сборы (приоритет 2)
 
 **Независимая проверка.** На паузе создать и удалить чистую зону, провести посадку в D, проверить конфликт второй посадки, записать два сбора, завершить. E01/E02/E11.
 
-- [ ] T025 [P] [US2] BE-03/BE-04 — Описать contract cases CRUD и lifecycle в `tests/contract/test_farm_api.py`, `tests/contract/test_plantings_api.py`: 201/204, 404/409/422, обязательные DTO, запрет удаления используемых записей и нового сбора после завершения.
-- [ ] T026 [P] [US2] DB-05 — Реализовать `finish_planting` в `sql/migrations/005_planting_finish.sql` и `tests/integration/test_planting_lifecycle.py`. FINISHED допускается без сбора, очищает ручные запросы и закрывает открытые запуски.
-- [ ] T027 [P] [US2] BE-03 — Реализовать GET farm и CRUD зон/культур в `app/api/farm.py`, `app/api/crops.py`, `app/services/farm.py`, `app/repositories/farm.py`, `app/schemas/farm.py`. Имя 1–100 после trim, площадь > 0, пороги культуры упорядочены. Новая зона получает 2 датчика и 2 устройства, имеющая историю защищена.
-- [ ] T028 [US2] BE-04 — Реализовать GET/POST/PATCH посадок в `app/api/plantings.py`, `app/services/plantings.py`, `app/repositories/plantings.py`, `app/schemas/plantings.py`. `quantity > 0`, одна ACTIVE, план = площадь × норма, дата по model clock, snapshot неизменяем при изменении культуры.
-- [ ] T029 [US2] UI-03 — Подключить формы в `frontend/src/pages/Farm.tsx`, `frontend/src/components/PlantingForm.tsx` и `frontend/src/pages/Zone.tsx`. Подготовить CRUD по JSON-фикстурам, затем переключить на API. E01/E02: создание и удаление чистой зоны до первого тика, ошибки 409/422, создание посадки и изменение количества.
-- [ ] T030 [US2] BE-04 — Добавить сборы и завершение в `app/api/plantings.py`, `app/services/plantings.py`, `app/schemas/plantings.py`. `total_kg > 0`, `0 ≤ waste_kg ≤ total_kg`, сбор только в ACTIVE, команда завершения вызывает SQL-процедуру под общим lock.
-- [ ] T031 [US2] UI-06 — Добавить историю сборов, формы и подтверждение завершения в `frontend/src/components/HarvestPanel.tsx` и `frontend/src/pages/Zone.tsx`. Сохранить историю при освобождении зоны.
-- [ ] T032 [US2] DB-05/BE-04/UI-06 — Выполнить E01/E02/E11 и записать результат в `docs/evidence/us2.md`, сверить lifecycle по существующему тесту `tests/integration/test_planting_lifecycle.py`. Сборы 12/2 и 4/1 дают 13 кг годного и 3 кг брака.
+- [x] T025 [P] [US2] BE-03/BE-04 — Описать contract cases CRUD и lifecycle в `tests/contract/test_farm_api.py`, `tests/contract/test_plantings_api.py`: 201/204, 404/409/422, обязательные DTO, запрет удаления используемых записей и нового сбора после завершения.
+- [x] T026 [P] [US2] DB-05 — Реализовать `finish_planting` в `sql/migrations/005_planting_finish.sql` и `tests/integration/test_planting_lifecycle.py`. FINISHED допускается без сбора, очищает ручные запросы и закрывает открытые запуски.
+- [x] T027 [P] [US2] BE-03 — Реализовать GET farm и CRUD зон/культур в `app/api/farm.py`, `app/api/crops.py`, `app/services/farm.py`, `app/repositories/farm.py`, `app/schemas/farm.py`. Имя 1–100 после trim, площадь > 0, пороги культуры упорядочены. Новая зона получает 2 датчика и 2 устройства, имеющая историю защищена.
+- [x] T028 [US2] BE-04 — Реализовать GET/POST/PATCH посадок в `app/api/plantings.py`, `app/services/plantings.py`, `app/repositories/plantings.py`, `app/schemas/plantings.py`. `quantity > 0`, одна ACTIVE, план = площадь × норма, дата по model clock, snapshot неизменяем при изменении культуры.
+- [x] T029 [US2] UI-03 — Подключить формы в `frontend/src/pages/Farm.tsx`, `frontend/src/components/PlantingForm.tsx` и `frontend/src/pages/Zone.tsx`. Подготовить CRUD по JSON-фикстурам, затем переключить на API. E01/E02: создание и удаление чистой зоны до первого тика, ошибки 409/422, создание посадки и изменение количества.
+- [x] T030 [US2] BE-04 — Добавить сборы и завершение в `app/api/plantings.py`, `app/services/plantings.py`, `app/schemas/plantings.py`. `total_kg > 0`, `0 ≤ waste_kg ≤ total_kg`, сбор только в ACTIVE, команда завершения вызывает SQL-процедуру под общим lock.
+- [x] T031 [US2] UI-06 — Добавить историю сборов, формы и подтверждение завершения в `frontend/src/components/HarvestPanel.tsx` и `frontend/src/pages/Zone.tsx`. Сохранить историю при освобождении зоны.
+- [x] T032 [US2] DB-05/BE-04/UI-06 — Выполнить E01/E02/E11 и записать результат в `docs/evidence/us2.md`, сверить lifecycle по существующему тесту `tests/integration/test_planting_lifecycle.py`. Сборы 12/2 и 4/1 дают 13 кг годного и 3 кг брака.
 
 ## Фаза 5. US3 — ресурсы, события и отчёты (приоритет 3)
 
 **Независимая проверка.** Fixture E08 для повторного пополнения, E10 для переходов предупреждения, E12 для отчёта с известными числами.
 
-- [ ] T033 [P] [US3] BE-07/BE-08 — Описать contract cases через `tests/contract/test_resources_api.py`, `tests/contract/test_reports_api.py`: пагинация, UUID, 409, ack, два DTO отчётов, null и пустой диапазон.
-- [ ] T034 [P] [US3] DB-04 — Закрыть E08/E09 в `tests/integration/test_resources.py` и `tests/integration/test_concurrency.py`. Два конкурентных REFILL с одним ключом создают одну запись, две активные посадки в одной зоне невозможны, fault после ledger откатывает время и баланс.
-- [ ] T035 [P] [US3] DB-06 — Создать `v_planting_harvest` в `sql/migrations/006_harvest_view.sql`, добавить проверку `tests/integration/test_harvest_view.py`. Агрегировать total/waste/good и вычислить yield и completion без умножения плана.
-- [ ] T036 [US3] DB-07 — Реализовать оба отчёта в `sql/reports/analytics.sql` и E12 в `tests/integration/test_analytics.py`. `[from,to)`, предагрегация фактов, только USE в расходе, partial runtime, weighted %, null при отсутствии измерений, отдельный whole-cycle.
-- [ ] T037 [P] [US3] BE-07 — Реализовать ресурсы, журнал, refill, список alerts и ack в `app/api/resources.py`, `app/api/alerts.py`, `app/services/resources.py`, `app/repositories/resources.py`, `app/schemas/resources.py`. Повтор refill отдаёт прежнюю movement и актуальный баланс, ack не закрывает событие.
-- [ ] T038 [P] [US3] BE-08 — Реализовать отчёты и фильтры в `app/api/reports.py`, `app/repositories/reports.py`, `app/schemas/reports.py`; запросы в SQL, JSON number и показатели по [контракту](contracts/web.md).
-- [ ] T039 [P] [US3] UI-05 — Реализовать `frontend/src/pages/Resources.tsx` и `frontend/src/pages/Alerts.tsx`: баланс, фильтр журнала, сохранение UUID при retry, активные/исторические события и подтверждение.
-- [ ] T040 [P] [US3] UI-07 — Реализовать `frontend/src/pages/Reports.tsx` и SQL-сверку `docs/ui_query.sql`. Фильтр зоны и периода, показатели и отдельный план/факт за цикл, суммы и пустые состояния по E12.
-- [ ] T041 [US3] DB-07/BE-07/BE-08/UI-05/UI-07 — Выполнить E08/E10/E12 и записать результат в `docs/evidence/us3.md`. Сверить E12 (10 л, 0,1333 кВт·ч, 13 кг годного, 25% вне нормы) с UI и PostgreSQL.
+- [x] T033 [P] [US3] BE-07/BE-08 — Описать contract cases через `tests/contract/test_resources_api.py`, `tests/contract/test_reports_api.py`: пагинация, UUID, 409, ack, два DTO отчётов, null и пустой диапазон.
+- [x] T034 [P] [US3] DB-04 — Закрыть E08/E09 в `tests/integration/test_resources.py` и `tests/integration/test_concurrency.py`. Два конкурентных REFILL с одним ключом создают одну запись, две активные посадки в одной зоне невозможны, fault после ledger откатывает время и баланс.
+- [x] T035 [P] [US3] DB-06 — Создать `v_planting_harvest` в `sql/migrations/006_harvest_view.sql`, добавить проверку `tests/integration/test_harvest_view.py`. Агрегировать total/waste/good и вычислить yield и completion без умножения плана.
+- [x] T036 [US3] DB-07 — Реализовать оба отчёта в `sql/reports/analytics.sql` и E12 в `tests/integration/test_analytics.py`. `[from,to)`, предагрегация фактов, только USE в расходе, partial runtime, weighted %, null при отсутствии измерений, отдельный whole-cycle.
+- [x] T037 [P] [US3] BE-07 — Реализовать ресурсы, журнал, refill, список alerts и ack в `app/api/resources.py`, `app/api/alerts.py`, `app/services/resources.py`, `app/repositories/resources.py`, `app/schemas/resources.py`. Повтор refill отдаёт прежнюю movement и актуальный баланс, ack не закрывает событие.
+- [x] T038 [P] [US3] BE-08 — Реализовать отчёты и фильтры в `app/api/reports.py`, `app/repositories/reports.py`, `app/schemas/reports.py`; запросы в SQL, JSON number и показатели по [контракту](contracts/web.md).
+- [x] T039 [P] [US3] UI-05 — Реализовать `frontend/src/pages/Resources.tsx` и `frontend/src/pages/Alerts.tsx`: баланс, фильтр журнала, сохранение UUID при retry, активные/исторические события и подтверждение.
+- [x] T040 [P] [US3] UI-07 — Реализовать `frontend/src/pages/Reports.tsx` и SQL-сверку `docs/ui_query.sql`. Фильтр зоны и периода, показатели и отдельный план/факт за цикл, суммы и пустые состояния по E12.
+- [x] T041 [US3] DB-07/BE-07/BE-08/UI-05/UI-07 — Выполнить E08/E10/E12 и записать результат в `docs/evidence/us3.md`. Сверить E12 (10 л, 0,1333 кВт·ч, 13 кг годного, 25% вне нормы) с UI и PostgreSQL.
 
 ## Фаза 6. Интеграция и защита
 
-- [ ] T042 [P] DB-08 — Подготовить исполняемые примеры CRUD, WHERE + JOIN 3+ таблиц, nested SELECT, JOIN, GROUP BY, trigger/CALL и оконную функцию в `sql/reports/course_examples.sql`. Прогнать на тестовой БД до CP2.
-- [ ] T043 [P] SIM-07/SIM-08 — Повторить финальный replay, проверить гистерезис, сбой и возобновление worker под PostgreSQL в `tests/integration/test_worker_regression.py`; записать ограничения модели в `docs/simulation_limits.md`.
+- [x] T042 [P] DB-08 — Подготовить исполняемые примеры CRUD, WHERE + JOIN 3+ таблиц, nested SELECT, JOIN, GROUP BY, trigger/CALL и оконную функцию в `sql/reports/course_examples.sql`. Прогнать на тестовой БД до CP2.
+- [x] T043 [P] SIM-07/SIM-08 — Повторить финальный replay, проверить гистерезис, сбой и возобновление worker под PostgreSQL в `tests/integration/test_worker_regression.py`; записать ограничения модели в `docs/simulation_limits.md`.
 - [ ] T044 BE-01/BE-02 — Скоординировать приёмку CP1 и заполнить `docs/evidence/cp1.md`: Compose, E01–E03, одиночный E04, результаты по одному SHA. Принимать до окончания остальных работ US1/US2.
 - [ ] T045 Координация CP2 — Прогнать E01–E12 и E14–E15 в `docs/evidence/cp2.md`. Заморозить функциональность после приёмки.
-- [ ] T046 [P] DB-08 — Подготовить 50 000+ readings в `scripts/generate_history.py` и записать EXPLAIN до и после выбранного индекса в `docs/evidence/explain.md`. Объём, планы и измерения фиксировать в тестовой БД.
-- [ ] T047 [P] DB-09 — Актуализировать ER и поля в `docs/er.md`, экспортировать `docs/er.svg`, собрать SQL-доказательства по [требованиям курсовой](../../04_quality/02_course_requirements.md).
-- [ ] T048 [P] UI-08 — Проверить фокус, адаптивность, loading/empty/offline и ошибки, сохранить скриншоты в `docs/screenshots/` и обновить `tests/e2e/acceptance.md`.
+- [x] T046 [P] DB-08 — Подготовить 50 000+ readings в `scripts/generate_history.py` и записать EXPLAIN до и после выбранного индекса в `docs/evidence/explain.md`. Объём, планы и измерения фиксировать в тестовой БД.
+- [x] T047 [P] DB-09 — Актуализировать ER и поля в `docs/er.md`, экспортировать `docs/er.svg`, собрать SQL-доказательства по [требованиям курсовой](../../04_quality/02_course_requirements.md).
+- [x] T048 [P] UI-08 — Проверить фокус, адаптивность, loading/empty/offline и ошибки, сохранить скриншоты в `docs/screenshots/` и обновить `tests/e2e/acceptance.md`.
 - [ ] T049 BE-09 — Выполнить clean clone и E01–E15, проверить сохранение state и отсутствие дублей, обновить `README.md` и заполнить `docs/evidence/cp3.md`. Собрать скринкаст и материалы для приёмки.
 
 ## Сквозные задачи входа оператора
 
-- [ ] T050 [P] BE-10 — Реализовать настройки, подготовку хеша и ключа, подпись, проверку JWT и ограничение входа в `app/auth.py`, `app/settings.py`, `scripts/setup_operator.py` и `.env.example`. Тестировать неверные настройки и срок JWT по реальному UTC.
-- [ ] T051 BE-10 — Реализовать `POST /auth/login` и общую защиту маршрутов в `app/api/auth.py` и `app/main.py`. Оставить health доступным. Покрыть неверные credentials, алгоритм, подпись, claims, срок и отсутствие предметных операций в `tests/contract/test_auth_api.py`.
+- [x] T050 [P] BE-10 — Реализовать настройки, подготовку хеша и ключа, подпись, проверку JWT и ограничение входа в `app/auth.py`, `app/settings.py`, `scripts/setup_operator.py` и `.env.example`. Тестировать неверные настройки и срок JWT по реальному UTC.
+- [x] T051 BE-10 — Реализовать `POST /auth/login` и общую защиту маршрутов в `app/api/auth.py` и `app/main.py`. Оставить health доступным. Покрыть неверные credentials, алгоритм, подпись, claims, срок и отсутствие предметных операций в `tests/contract/test_auth_api.py`.
 - [x] T052 [P] UI-09 — Добавить `/login`, форму и React-сессию в `frontend/src/pages/Login.tsx`, `frontend/src/App.tsx` и `frontend/src/api/client.ts`. При 401, истечении или выходе отменять защищённые запросы и очищать отображаемые данные. Начать можно по REST-контракту с фикстурами.
-- [ ] T053 BE-10/UI-09 — Прогнать E14/E15 с FastAPI, включая прямой маршрут, отказ неавторизованной мутации, истечение, выход и перезагрузку. Расширить `frontend/tests/smartfarm.spec.ts` и зафиксировать результат в `tests/e2e/acceptance.md`.
+- [x] T053 BE-10/UI-09 — Прогнать E14/E15 с FastAPI, включая прямой маршрут, отказ неавторизованной мутации, истечение, выход и перезагрузку. Расширить `frontend/tests/smartfarm.spec.ts` и зафиксировать результат в `tests/e2e/acceptance.md`.
+
+Серверные проверки собраны в `tests/contract/test_auth_api.py` и
+`tests/integration/test_live_contract.py`. Протоколы
+[CP1](../../docs/evidence/cp1.md), [CP2](../../docs/evidence/cp2.md) и
+[развёртывания CP3](../../docs/evidence/cp3.md) фиксируют локальные результаты.
+Формальные контрольные точки T044, T045 и T049 проходят на общем SHA команды.
 
 ## Очередь для четырёх ролей
+
+[Актуальные карточки ролей](../../docs/team/README.md) связывают ID ниже с фактическими файлами, командами проверки и готовыми промптами.
 
 Каждый участник берёт одну роль и начинает с первой задачи своей колонки. Работа по фикстурам или согласованной сигнатуре может идти сразу. Критерии приёмки с живой БД и приложением указаны в отдельной таблице.
 

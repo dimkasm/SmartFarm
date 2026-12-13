@@ -1,6 +1,6 @@
 # 02. PostgreSQL: спецификация схемы и SQL
 
-Владелец DB. Это проект схемы, не выполненная миграция. Согласовать D1, закоммитить DDL на D2. 15 таблиц. PK — bigint GENERATED ALWAYS AS IDENTITY, если не указано иное; FK — NOT NULL, если не указан `?`; TIMESTAMPTZ — UTC. Все физические величины NUMERIC(14,4), деньги NUMERIC(16,4), округлять согласованно до 4 знаков. Текстовые enum — CHECK. NOT NULL по умолчанию, исключения `?`.
+Схема применяется миграциями из `sql/migrations/`. [ER-диаграмма](../docs/er.svg) отражает 15 предметных таблиц. PK — bigint GENERATED ALWAYS AS IDENTITY, если не указано иное; FK — NOT NULL, если не указан `?`; TIMESTAMPTZ — UTC. Все физические величины NUMERIC(14,4), деньги NUMERIC(16,4), округлять согласованно до 4 знаков. Текстовые enum — CHECK. NOT NULL по умолчанию, исключения `?`.
 
 ## Словарь данных
 | Таблица | Поля (помимо id) | Ограничения/смысл |
@@ -21,7 +21,7 @@
 | harvests | planting_id FK plantings, harvested_at, total_kg, waste_kg | total>0; 0<=waste<=total; годная масса вычисляется total-waste |
 | simulation_state | farm_id PK/FK farms, simulated_at, mode TEXT, pending_step BOOLEAN, seed BIGINT, tick_no BIGINT, heartbeat_at? | RUNNING/PAUSED; pending только PAUSED; tick_no>=0; heartbeat_at реальное UTC, остальные даты модели |
 
-Здесь имена вида moisture_min/target/max означают три поля `moisture_min`, `moisture_target`, `moisture_max` и аналогично для температуры. В seed датчики и устройства создаются автоматически вместе с зоной через сервис BE (единая транзакция); значения по умолчанию: pump power=0.3 kW, flow=1 л/мин, fan power=0.5 kW; initial zone state temp=24, moisture=65. Пороговые значения условные.
+Здесь имена вида moisture_min/target/max означают три поля `moisture_min`, `moisture_target`, `moisture_max` и аналогично для температуры. В seed датчики и устройства создаются автоматически триггером новой зоны в той же транзакции; значения по умолчанию: pump power=0.3 kW, flow=1 л/мин, fan power=0.5 kW; initial zone state temp=24, moisture=65. Пороговые значения условные.
 
 ## ER (Mermaid, открыть в GitHub)
 ```mermaid
