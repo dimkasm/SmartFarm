@@ -37,6 +37,8 @@ BEGIN
     FROM sensors s JOIN zone_state zs ON zs.zone_id = s.zone_id
     LEFT JOIN plantings p ON p.zone_id = s.zone_id JOIN simulation_state ss ON ss.farm_id = farm;
 
+    PERFORM seed_crop_varieties();
+
     INSERT INTO resource_balances (farm_id) VALUES (farm);
     CALL refill_water(farm, 180, 'seed-water', '2026-01-01T08:00:00Z');
 END $$;

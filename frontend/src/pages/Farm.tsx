@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
-import type { Crop, Farm, Items, WorkspaceDashboard, Zone } from '../api/types'
+import type { Crop, Farm, Greenhouse, Items, WorkspaceDashboard, Zone } from '../api/types'
 import { Badge, Dialog, Empty, Field, Link, Loading, Notice, PageTitle, Pagination, Panel, TextLink } from '../components/ui'
+import { CropCatalog } from '../components/CropCatalog'
+import { GreenhouseEditor } from '../components/GreenhouseEditor'
 import { GreenhousePlan } from '../components/GreenhousePlan'
 import { linkToFarm } from '../workspaceRoutes'
 import { houseIndex, plantingTiming, searchMatches } from '../farmModel'
@@ -12,7 +14,7 @@ import type { HouseEntry } from '../farmModel'
 import { date, number } from '../format'
 import { catalogReturn, changeSearch, linkFromCatalog, navigate, scopedHref } from '../navigation'
 
-type Edit = { kind: 'zone'; zone?: Zone; greenhouseId?: number } | { kind: 'crop'; crop?: Crop }
+type Edit = { zone?: Zone; greenhouseId?: number }
 type Removal = { path: string; name: string }
 type Result = { entry: HouseEntry; item?: HouseEntry['zones'][number] }
 const perPage = 12
@@ -23,6 +25,7 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
 }) {
   const cropList = useResource<Items<Crop>>(allFarms ? null : '/crops')
   const [edit, setEdit] = useState<Edit>()
+  const [layout, setLayout] = useState<{ house?: Greenhouse }>()
   const [removal, setRemoval] = useState<Removal>()
   const searchInput = useRef<HTMLInputElement>(null)
   const tab = search.get('tab') === 'crops' && !houseId && !allFarms ? 'crops' : 'catalog'
@@ -50,7 +53,6 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
   const selectedBed = Number(search.get('bed')) || undefined
   const houseHref = (id: number) => linkFromCatalog(`/greenhouses/${id}`, returnSearch)
   const zoneHref = (id: number) => linkFromCatalog(`/zones/${id}`, returnSearch)
-  const crops = cropList.data?.items.filter((crop) => searchMatches(query, crop.name)) ?? []
   const cropOptions = new Map<number, string>()
   if (cropList.data) for (const crop of cropList.data.items) cropOptions.set(crop.id, crop.name)
   for (const zone of dashboard?.zones ?? []) if (zone.planting) cropOptions.set(zone.planting.crop_id, zone.planting.crop_name)
@@ -112,7 +114,7 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
         <td role="cell">{live?.active_alert_count ? <Badge tone="warn">Событий: {live.active_alert_count}</Badge>
           : live && !dashboardError ? <span className="muted">Событий нет</span> : <span className="muted">Нет данных</span>}</td>
         <td role="cell">{!allFarms && <div className="row table-actions">
-          <button className="icon-button" title="Изменить зону" aria-label={`Изменить ${zone.name}`} onClick={() => setEdit({ kind: 'zone', zone })}><Pencil size={15} /></button>
+          <button className="icon-button" title="Изменить зону" aria-label={`Изменить ${zone.name}`} onClick={() => setEdit({ zone })}><Pencil size={15} /></button>
           <button className="icon-button danger-icon" title="Удалить зону" aria-label={`Удалить ${zone.name}`} onClick={() => setRemoval({ path: `/zones/${zone.id}`, name: zone.name })}><Trash2 size={15} /></button>
         </div>}</td></tr>
       })}
@@ -120,33 +122,24 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
     </table></div>
   }
 
-  const createZone = <button className="button primary" disabled={!index.length} onClick={() => setEdit({ kind: 'zone', greenhouseId: houseId ?? (Number(houseFilter) || undefined) })}><Plus size={18} />Добавить зону</button>
+  const createZone = <button className="button" disabled={!index.length} onClick={() => setEdit({ greenhouseId: houseId ?? (Number(houseFilter) || undefined) })}><Plus size={18} />Добавить зону</button>
   const reset = <button className="button compact" onClick={() => setFilter({ q: '', type: '', house: '', crop: '', state: '' })}>Сбросить фильтры</button>
 
   return <>
     {houseId && <nav className="breadcrumbs" aria-label="Расположение"><Link href={catalogReturn(search)}>Теплицы и зоны</Link><ChevronRight size={15} />{selected && <><Link href={linkToFarm('/farm', selected.farm.id, demo)}>{selected.farm.name}</Link><ChevronRight size={15} /></>}<span>{selected?.house.name ?? 'Теплица'}</span></nav>}
-    <PageTitle title={houseId ? selected?.house.name ?? 'Теплица' : 'Теплицы и зоны'}>
-      {tab === 'catalog' && !allFarms && (!houseId || selected) && createZone}
-      {tab === 'crops' && <button className="button primary" onClick={() => setEdit({ kind: 'crop' })}><Plus size={18} />Добавить культуру</button>}
-    </PageTitle>
+    {tab === 'catalog' && <PageTitle title={houseId ? selected?.house.name ?? 'Теплица' : 'Теплицы и зоны'}>
+      {!allFarms && !houseId && <button className="button primary" disabled={!farms.length} onClick={() => setLayout({})}><Plus size={18} />Добавить теплицу</button>}
+      {!allFarms && selected && <button className="button primary" onClick={() => setLayout({ house: selected.house })}><Pencil size={16} />Редактировать план</button>}
+      {!allFarms && (!houseId || selected) && createZone}
+    </PageTitle>}
     {dashboardError && tab === 'catalog' && <Notice message={dashboardError} stale={!!dashboard} retry={refresh} />}
     {!houseId && !allFarms && <div className="catalog-tabs segments" role="group" aria-label="Раздел фермы">
       <button aria-pressed={tab === 'catalog'} onClick={() => setFilter({ tab: '', q: '' })}><LayoutGrid size={16} />Теплицы и зоны</button>
       <button aria-pressed={tab === 'crops'} onClick={() => setFilter({ tab: 'crops', q: '' })}><Sprout size={16} />Культуры</button>
     </div>}
-    {tab === 'crops' ? <>
-      <Notice message={cropList.error} retry={cropList.refresh} />
-      {cropList.loading && <Loading />}
-      <Panel title="Культуры" subtitle="Пороги переносятся в посадку при её создании.">
-        <div className="filter-bar"><Field label="Поиск культуры"><input type="search" value={query} onChange={(event) => setFilter({ q: event.target.value })} placeholder="Название культуры" /></Field></div>
-        {crops.length ? <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Культура</th><th>Влажность, %</th><th>Температура, °C</th><th>Срок, дней</th><th>План, кг/м²</th><th>Действия</th></tr></thead><tbody>
-          {crops.map((crop) => <tr key={crop.id}><th scope="row">{crop.name}</th><td>{[crop.moisture_min, crop.moisture_target, crop.moisture_max].map((x) => number(x)).join(' / ')}</td><td>{[crop.temp_min, crop.temp_target, crop.temp_max].map((x) => number(x)).join(' / ')}</td><td>{crop.growth_days}</td><td>{number(crop.yield_kg_m2)}</td><td><div className="row">
-            <button className="icon-button" aria-label={`Изменить ${crop.name}`} onClick={() => setEdit({ kind: 'crop', crop })}><Pencil size={16} /></button>
-            <button className="icon-button danger-icon" aria-label={`Удалить ${crop.name}`} onClick={() => setRemoval({ path: `/crops/${crop.id}`, name: crop.name })}><Trash2 size={16} /></button>
-          </div></td></tr>)}
-        </tbody></table></div> : cropList.data && <Empty title={query ? 'Культуры с таким названием не найдены' : 'Культуры ещё не добавлены'} />}
-      </Panel>
-    </> : houseId ? <>
+    {tab === 'crops' ? <CropCatalog crops={cropList} query={query} type={search.get('cropType') ?? ''}
+      setQuery={(value) => setFilter({ q: value })} setType={(value) => setFilter({ cropType: value })} refresh={refreshAll}
+      remove={(crop) => setRemoval({ path: `/crops/${crop.id}`, name: crop.name })} /> : houseId ? <>
       {selected && <>
         <div className="house-toolband">
           {siblings.length > 1 && <nav className="greenhouse-switcher" aria-label="Теплицы фермы">
@@ -158,8 +151,9 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
                 {siblings.map(({ house }) => <option key={house.id} value={house.id}>{house.name}</option>)}
               </select></Field>}
           </nav>}
-          <div className="house-snapshot">
-            <div><small>Площадь зон</small><strong>{number(selected.zones.reduce((total, { zone }) => total + zone.area_m2, 0))} м²</strong></div>
+          <div className="house-snapshot" data-has-capacity={selected.house.area_m2 != null}>
+            {selected.house.area_m2 != null && <div><small>Площадь теплицы</small><strong>{number(selected.house.area_m2, 4)} м²</strong></div>}
+            <div><small>Площадь зон</small><strong>{number(selected.zones.reduce((total, { zone }) => total + Number(zone.area_m2), 0), 4)} м²</strong></div>
             <div><small>Занято зон</small><strong>{selected.zones.filter(({ zone }) => zone.active_planting_id !== null).length} <small>из {selected.zones.length}</small></strong></div>
             <div><small>Активные события в зонах</small><strong>{dashboard && !dashboardError ? selected.zones.reduce((total, { live }) => total + (live?.active_alert_count ?? 0), 0) : '—'}</strong></div>
           </div>
@@ -194,29 +188,22 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
       {loading ? <Loading /> : results.length ? renderRows(visible) : <div className="catalog-empty"><Empty title="Ничего не найдено" />{reset}</div>}
       <Pagination offset={offset} limit={perPage} total={results.length} onChange={(next) => changeSearch({ page: String(next / perPage + 1) }, true)} />
     </Panel>}
+    {layout && <GreenhouseEditor house={layout.house} close={() => setLayout(undefined)} onSaved={(house) => {
+      refreshAll()
+      setLayout(undefined)
+      if (!layout.house) navigate(scopedHref(houseHref(house.id)))
+    }} />}
     {edit && <EditDialog edit={edit} greenhouses={farms.flatMap((farm) => farm.greenhouses)} close={() => setEdit(undefined)} refresh={refreshAll} />}
     {removal && <DeleteDialog removal={removal} close={() => setRemoval(undefined)} refresh={refreshAll} />}
   </>
 }
-
-const cropFields = [
-  { key: 'growth_days', label: 'Дней до готовности', min: 1, step: 1 },
-  { key: 'yield_kg_m2', label: 'Урожайность, кг/м²', min: 0.0001, step: 'any' },
-  { key: 'moisture_min', label: 'Влажность · минимум, %', min: 0, max: 100, step: 'any' },
-  { key: 'moisture_target', label: 'Влажность · цель, %', min: 0, max: 100, step: 'any' },
-  { key: 'moisture_max', label: 'Влажность · максимум, %', min: 0, max: 100, step: 'any' },
-  { key: 'temp_min', label: 'Температура · минимум, °C', step: 'any' },
-  { key: 'temp_target', label: 'Температура · цель, °C', step: 'any' },
-  { key: 'temp_max', label: 'Температура · максимум, °C', step: 'any' },
-] as const
 
 function EditDialog({ edit, greenhouses, close, refresh }: {
   edit: Edit; greenhouses: Farm['greenhouses']; close: () => void; refresh: () => void
 }) {
   const action = useAction()
   const [validation, setValidation] = useState<string>()
-  const current = edit.kind === 'zone' ? edit.zone : edit.crop
-  const path = edit.kind === 'zone' ? '/zones' : '/crops'
+  const current = edit.zone
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -224,28 +211,18 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
     const name = String(form.get('name')).trim()
     setValidation(undefined)
     if (!name) { setValidation('Введите название.'); return }
-    const fields = edit.kind === 'zone'
-      ? { area_m2: Number(form.get('area_m2')), ...(!current && { greenhouse_id: Number(form.get('greenhouse_id')) }) }
-      : Object.fromEntries(cropFields.map(({ key }) => [key, Number(form.get(key))]))
-    if (edit.kind === 'crop' && !(
-      fields.moisture_min < fields.moisture_target && fields.moisture_target < fields.moisture_max
-      && fields.temp_min < fields.temp_target && fields.temp_target < fields.temp_max
-    )) {
-      setValidation('Минимум должен быть ниже цели, а цель — ниже максимума.')
-      return
-    }
-    const success = await action.run(() => mutate(current ? `${path}/${current.id}` : path, current ? 'PATCH' : 'POST', { name, ...fields }))
+    const fields = { area_m2: Number(form.get('area_m2')), ...(!current && { greenhouse_id: Number(form.get('greenhouse_id')) }) }
+    const success = await action.run(() => mutate(current ? `/zones/${current.id}` : '/zones', current ? 'PATCH' : 'POST', { name, ...fields }))
     if (success) { refresh(); close() }
   }
 
-  return <Dialog title={current ? `Редактирование · ${current.name}` : edit.kind === 'zone' ? 'Новая зона' : 'Новая культура'} close={close}>
+  return <Dialog title={current ? `Редактирование · ${current.name}` : 'Новая зона'} close={close}>
     <form className="stack" onSubmit={(event) => void submit(event)}>
       <Field label="Название"><input name="name" defaultValue={current?.name} required maxLength={100} /></Field>
-      {edit.kind === 'zone' ? <div className="form-grid">
-        {!edit.zone && <Field label="Теплица"><select aria-label="Теплица" name="greenhouse_id" defaultValue={edit.greenhouseId} required>{greenhouses.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
-        <Field label="Площадь, м²"><input name="area_m2" type="number" min="0.0001" step="any" defaultValue={edit.zone?.area_m2} required /></Field>
-      </div> : <div className="form-grid">{cropFields.map(({ key, label, step, ...bounds }) =>
-        <Field key={key} label={label}><input name={key} type="number" step={step} {...bounds} defaultValue={edit.crop?.[key]} required /></Field>)}</div>}
+      <div className="form-grid">
+        {!current && <Field label="Теплица"><select aria-label="Теплица" name="greenhouse_id" defaultValue={edit.greenhouseId} required>{greenhouses.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
+        <Field label="Площадь, м²"><input name="area_m2" type="number" min="0.0001" step="0.0001" defaultValue={current?.area_m2} required /></Field>
+      </div>
       <Notice message={validation ?? action.error} />
       <div className="dialog-actions"><button type="button" className="button" onClick={close}>Отмена</button><button className="button primary" disabled={action.pending}>Сохранить</button></div>
     </form>

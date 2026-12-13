@@ -16,6 +16,7 @@ export interface Thresholds {
 }
 export interface Crop extends Thresholds {
   id: Id
+  crop_type?: string
   name: string
   growth_days: number
   yield_kg_m2: number
@@ -39,11 +40,25 @@ export interface Zone {
   name: string
   area_m2: number
   active_planting_id: Id | null
+  has_history?: boolean
+}
+export interface Greenhouse {
+  id: Id
+  name: string
+  area_m2?: number | null
+  layout_version?: number
+  zones: Zone[]
+}
+export interface GreenhouseLayout {
+  name: string
+  area_m2: number
+  layout_version?: number
+  zones: { id?: Id; name: string; area_m2: number }[]
 }
 export interface Farm {
   id: Id
   name: string
-  greenhouses: { id: Id; name: string; zones: Zone[] }[]
+  greenhouses: Greenhouse[]
 }
 export interface Reading {
   sensor_id: Id

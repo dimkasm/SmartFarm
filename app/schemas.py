@@ -38,6 +38,22 @@ class Patch(Input):
         return self
 
 
+class LayoutZone(Input):
+    id: Id | None = None
+    name: Name
+    area_m2: Positive
+
+
+class GreenhouseData(Input):
+    name: Name
+    area_m2: Positive
+    zones: Annotated[list[LayoutZone], Field(max_length=100)]
+
+
+class GreenhouseUpdate(GreenhouseData):
+    layout_version: Annotated[int, Field(ge=0, le=2**31 - 1, strict=True)]
+
+
 class ZoneCreate(Input):
     greenhouse_id: Id
     name: Name
@@ -51,6 +67,7 @@ class ZoneUpdate(Patch):
 
 class CropData(Input):
     name: Name
+    crop_type: Name = "Прочие"
     growth_days: Quantity
     yield_kg_m2: Positive
     moisture_min: Number
@@ -63,6 +80,7 @@ class CropData(Input):
 
 class CropUpdate(Patch):
     name: Name | None = None
+    crop_type: Name | None = None
     growth_days: Quantity | None = None
     yield_kg_m2: Positive | None = None
     moisture_min: Number | None = None

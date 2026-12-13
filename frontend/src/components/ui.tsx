@@ -46,7 +46,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>
 }
 
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children, className }: { title: string; close: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
@@ -54,7 +54,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
     return () => { if (dialog?.open) dialog.close() }
   }, [])
 
-  return <dialog ref={ref} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
+  return <dialog ref={ref} className={className} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
     <div className="dialog-content"><h2>{title}</h2>{children}</div>
   </dialog>
 }

@@ -31,15 +31,17 @@ export function paginated<T>(records: T[], search: URLSearchParams) {
 
 export function createDemoFarm(farmId: number, name: string) {
   const crops: Crop[] = [
-    { id: 1, name: 'Томаты', growth_days: 90, yield_kg_m2: 3, moisture_min: 55, moisture_target: 65, moisture_max: 75, temp_min: 20, temp_target: 25, temp_max: 28 },
-    { id: 2, name: 'Огурцы', growth_days: 60, yield_kg_m2: 4, moisture_min: 60, moisture_target: 72, moisture_max: 85, temp_min: 21, temp_target: 26, temp_max: 30 },
-    { id: 3, name: 'Салат', growth_days: 35, yield_kg_m2: 2, moisture_min: 50, moisture_target: 65, moisture_max: 80, temp_min: 15, temp_target: 20, temp_max: 24 },
+    { id: 1, name: 'Томаты', crop_type: 'Томаты', growth_days: 90, yield_kg_m2: 3, moisture_min: 55, moisture_target: 65, moisture_max: 75, temp_min: 20, temp_target: 25, temp_max: 28 },
+    { id: 2, name: 'Огурцы', crop_type: 'Огурцы', growth_days: 60, yield_kg_m2: 4, moisture_min: 60, moisture_target: 72, moisture_max: 85, temp_min: 21, temp_target: 26, temp_max: 30 },
+    { id: 3, name: 'Салат', crop_type: 'Салат', growth_days: 35, yield_kg_m2: 2, moisture_min: 50, moisture_target: 65, moisture_max: 80, temp_min: 15, temp_target: 20, temp_max: 24 },
   ]
   const sim: SimState = { simulated_at: t0, mode: 'PAUSED', pending_step: false, tick_no: 0, heartbeat_at: null, worker_alive: true }
   const resources: Resources = { water_l: farmId === 1 ? 180 : 240, water_price_per_l: 0.1, energy_price_per_kwh: 5 }
   const greenhouses = Array.from({ length: 10 }, (_, index) => ({
     id: farmId * 100 + index + 1,
     name: `Теплица ${String(index + 1).padStart(2, '0')}`,
+    area_m2: null as number | null,
+    layout_version: 0,
   }))
   let sequence = farmId * 10000 + 1000
   let nextStepAt = Infinity
@@ -80,7 +82,8 @@ export function createDemoFarm(farmId: number, name: string) {
   ]))
 
   function plant(zone: ZoneOverview, crop: Crop, quantity: number) {
-    const { id: cropId, name, growth_days, yield_kg_m2, ...thresholds } = crop
+    const { id: cropId, name, growth_days, yield_kg_m2, moisture_min, moisture_target, moisture_max, temp_min, temp_target, temp_max } = crop
+    const thresholds = { moisture_min, moisture_target, moisture_max, temp_min, temp_target, temp_max }
     const planting: Planting = {
       ...thresholds, id: nextId(), zone_id: zone.id, crop_id: cropId, crop_name: name,
       quantity, planted_at: sim.simulated_at, expected_at: addTime(sim.simulated_at, growth_days * 1440),
@@ -109,6 +112,19 @@ export function createDemoFarm(farmId: number, name: string) {
       }
     }
   }
+
+  const varieties = [
+    ['Томаты', 'Де Барао Царский', 115, 3.8, 55, 66, 77, 19, 24, 29],
+    ['Томаты', 'Белая вишня', 85, 3.2, 55, 64, 75, 20, 25, 29],
+    ['Огурцы', 'Зозуля F1', 48, 4.8, 61, 73, 84, 20, 25, 30],
+    ['Огурцы', 'Герман F1', 43, 4.2, 60, 72, 83, 21, 26, 30],
+    ['Салат', 'Айсберг', 60, 2.6, 52, 65, 77, 14, 18, 22],
+    ['Салат', 'Лолло Росса', 36, 1.8, 50, 63, 76, 15, 19, 23],
+    ['Редис', 'Сора', 27, 2.3, 53, 65, 76, 13, 17, 22],
+    ['Перец', 'Агаповский', 105, 3.6, 55, 67, 78, 20, 25, 30],
+  ] as const
+  varieties.forEach(([crop_type, name, growth_days, yield_kg_m2, moisture_min, moisture_target, moisture_max, temp_min, temp_target, temp_max], index) =>
+    crops.push({ id: index + 4, name, crop_type, growth_days, yield_kg_m2, moisture_min, moisture_target, moisture_max, temp_min, temp_target, temp_max }))
 
   function syncAlert(zoneId: number | null, code: Alert['code'], active: boolean, at: string) {
     const existing = alerts.find((alert) => alert.zone_id === zoneId && alert.code === code && alert.status !== 'RESOLVED')
@@ -276,10 +292,69 @@ export function createDemoFarm(farmId: number, name: string) {
       completion_pct: round(100 * good_kg / expected_kg), planted_at, finished_at }
   }
 
+  function houseZones(id: number) {
+    return zones.filter((zone) => zone.greenhouse_id === id)
+  }
+
+  function hasHistory(id: number) {
+    return plantingRecords.some((p) => p.zone_id === id) || readings.some((r) => r.zone === id) || alerts.some((a) => a.zone_id === id)
+  }
+
+  function houseSummary(house: typeof greenhouses[number]) {
+    return { ...house, zones: houseZones(house.id).map((zone) => ({ ...zoneFields(zone), has_history: hasHistory(zone.id) })) }
+  }
+
+  function addZone(name: string, greenhouse: number, area: number) {
+    const created = makeZone(nextId(), name, greenhouse, area, null, null)
+    zones.push(created)
+    conditions.set(created.id, { temperature: 24, moisture: 65 })
+    return created
+  }
+
+  function removeZone(zone: ZoneOverview) {
+    zones.splice(zones.indexOf(zone), 1)
+    conditions.delete(zone.id)
+    appliedScenarios.delete(zone.id)
+  }
+
+  function layoutEdit(body: Record<string, unknown>, id?: number) {
+    const house = greenhouses.find((item) => item.id === id)
+    if (id !== undefined && !house) return missing()
+    if (house && house.layout_version !== body.layout_version) return conflict('LAYOUT_CHANGED', 'План уже изменился. Откройте редактор заново.')
+    const area = Number(body.area_m2)
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!validName(name) || !positive(area) || !Array.isArray(body.zones) || body.zones.length > 100) return invalid('Проверьте площадь теплицы и список зон.')
+    const layout: { id?: number; name: string; area: number }[] = []
+    for (const raw of body.zones) {
+      if (!raw || typeof raw !== 'object' || !validName(raw.name) || !positive(Number(raw.area_m2))) return invalid('Проверьте название и площадь зоны.')
+      layout.push({ id: raw.id ?? undefined, name: String(raw.name).trim(), area: Number(raw.area_m2) })
+    }
+    const ids = layout.flatMap((zone) => zone.id === undefined ? [] : [zone.id])
+    const current = house ? houseZones(house.id) : []
+    if (new Set(ids).size !== ids.length || ids.some((id) => !current.some((zone) => zone.id === id))) return invalid('Одна из зон не принадлежит этой теплице.')
+    if (new Set(layout.map((zone) => zone.name)).size !== layout.length || greenhouses.some((item) => item.id !== id && item.name === name)) {
+      return conflict('DUPLICATE_NAME', 'Такая запись уже существует.')
+    }
+    if (round(layout.reduce((total, zone) => total + zone.area, 0)) > area) return conflict('AREA_EXCEEDED', 'Сумма площадей зон превышает площадь теплицы.')
+    const removed = current.filter((zone) => !ids.includes(zone.id))
+    if (removed.some((zone) => hasHistory(zone.id))) return conflict('HISTORY_EXISTS', 'Зону с посадками или историей нельзя убрать с плана.')
+
+    const next = house ?? { id: nextId(), name, area_m2: area, layout_version: 0 }
+    if (house) Object.assign(house, { name, area_m2: area, layout_version: house.layout_version + 1 })
+    else greenhouses.push(next)
+    removed.forEach(removeZone)
+    for (const item of layout) {
+      const zone = current.find((zone) => zone.id === item.id)
+      if (zone) Object.assign(zone, { name: item.name, area_m2: item.area, greenhouse_name: name })
+      else addZone(item.name, next.id, item.area)
+    }
+    return json(houseSummary(next), house ? 200 : 201)
+  }
+
   function catalog(): Farm {
     return {
       id: farmId, name,
-      greenhouses: greenhouses.map((house) => ({ ...house, zones: zones.filter((zone) => zone.greenhouse_id === house.id).map(zoneFields) })),
+      greenhouses: greenhouses.map(houseSummary),
     }
   }
 
@@ -351,6 +426,11 @@ export function createDemoFarm(farmId: number, name: string) {
       }
       return json(sim, entry === 'step' ? 202 : 200)
     }
+    if (resource === 'greenhouses') {
+      if (method === 'POST' && !entry) return layoutEdit(body)
+      if (method === 'PUT' && entry) return layoutEdit(body, id)
+      return missing()
+    }
     if (resource === 'zones') {
       const zone = zones.find((item) => item.id === id)
       if (method !== 'POST' && !zone) return missing()
@@ -360,26 +440,27 @@ export function createDemoFarm(farmId: number, name: string) {
         zone.scenario = body.scenario as Scenario
         return json({ zone_id: id, scenario: zone.scenario })
       }
-      const hasHistory = zone && (plantingRecords.some((p) => p.zone_id === id) || readings.some((r) => r.zone === id) || alerts.some((a) => a.zone_id === id))
       if (method === 'DELETE' && zone) {
-        if (hasHistory) return conflict('HISTORY_EXISTS', 'Зону с посадками или показаниями удалить нельзя.')
-        zones.splice(zones.indexOf(zone), 1)
-        conditions.delete(id)
+        if (hasHistory(id)) return conflict('HISTORY_EXISTS', 'Зону с посадками или показаниями удалить нельзя.')
+        greenhouses.find((house) => house.id === zone.greenhouse_id)!.layout_version++
+        removeZone(zone)
         return empty()
       }
       const name = String(body.name ?? zone?.name ?? '').trim()
       const area = Number(body.area_m2 ?? zone?.area_m2)
-      const greenhouse = zone?.greenhouse_id ?? Number(body.greenhouse_id)
-      if (!validName(name) || !positive(area) || !greenhouses.some((g) => g.id === greenhouse)) return invalid('Укажите название, теплицу и положительную площадь.')
-      if (zones.some((z) => z.greenhouse_id === greenhouse && z.name === name && z.id !== id)) return conflict('DUPLICATE_NAME', 'В теплице уже есть зона с таким названием.')
+      const house = greenhouses.find((item) => item.id === (zone?.greenhouse_id ?? Number(body.greenhouse_id)))
+      if (!validName(name) || !positive(area) || !house) return invalid('Укажите название, теплицу и положительную площадь.')
+      const siblings = houseZones(house.id).filter((item) => item.id !== id)
+      if (siblings.some((item) => item.name === name)) return conflict('DUPLICATE_NAME', 'В теплице уже есть зона с таким названием.')
+      if (house.area_m2 !== null && round(siblings.reduce((total, item) => total + item.area_m2, area)) > house.area_m2) {
+        return conflict('AREA_EXCEEDED', 'Сумма площадей зон превышает площадь теплицы.')
+      }
+      house.layout_version++
       if (zone) {
-        if (hasHistory && area !== zone.area_m2) return conflict('HISTORY_EXISTS', 'Площадь зоны с историей изменить нельзя.')
         Object.assign(zone, { name, area_m2: area })
         return json(zoneFields(zone))
       }
-      const created = makeZone(nextId(), name, greenhouse, area, null, null)
-      zones.push(created)
-      conditions.set(created.id, { temperature: 24, moisture: 65 })
+      const created = addZone(name, house.id, area)
       return json(zoneFields(created), 201)
     }
     if (resource === 'crops') {
@@ -390,13 +471,16 @@ export function createDemoFarm(farmId: number, name: string) {
         crops.splice(crops.indexOf(crop), 1)
         return empty()
       }
-      const result = { ...crop, ...body, id: crop?.id ?? nextId() } as Crop
-      if (!validName(result.name) || !Number.isInteger(result.growth_days) || !positive(result.growth_days)
+      const result = { crop_type: 'Прочие', ...crop, ...body, id: crop?.id ?? nextId() } as Crop
+      if (!validName(result.name) || !validName(result.crop_type ?? '') || !Number.isInteger(result.growth_days) || !positive(result.growth_days)
         || !positive(result.yield_kg_m2) || !thresholdsValid(result)) return invalid('Проверьте название, срок, урожайность и порядок порогов.')
       result.name = result.name.trim()
+      result.crop_type = result.crop_type?.trim()
       if (crops.some((c) => c.name === result.name && c.id !== result.id)) return conflict('DUPLICATE_NAME', 'Культура с таким названием уже есть.')
-      if (crop) Object.assign(crop, result)
-      else crops.push(result)
+      if (crop) {
+        Object.assign(crop, result)
+        for (const planting of plantingRecords) if (planting.crop_id === crop.id) planting.crop_name = crop.name
+      } else crops.push(result)
       return json(result, crop ? 200 : 201)
     }
     if (resource === 'plantings') {

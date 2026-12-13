@@ -54,6 +54,53 @@ def test_migrations_and_monitoring(api):
     assert call(api, "GET", "/zones/1/readings", 422, params={"from": START, "to": START})["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_greenhouse_layout_is_atomic_and_keeps_planting_snapshots(api):
+    first = call(api, "GET", "/farm")["greenhouses"][0]
+    before = call(api, "GET", "/zones/1")["planting"]
+    zones = [{"id": zone["id"], "name": zone["name"], "area_m2": 25} for zone in first["zones"]]
+    zones += [{"name": "C", "area_m2": 25}, {"name": "D", "area_m2": 25}]
+    layout = {"name": "Теплица 1", "area_m2": 100, "layout_version": first["layout_version"], "zones": zones}
+    path = f'/greenhouses/{first["id"]}'
+
+    result = call(api, "PUT", path, json=layout)
+    assert [zone["area_m2"] for zone in result["zones"]] == [25] * 4
+    assert [zone["id"] for zone in result["zones"][:2]] == [zone["id"] for zone in first["zones"]]
+    assert call(api, "GET", "/zones/1")["planting"] == before
+    assert call(api, "PUT", path, 409, json=layout)["error"]["code"] == "LAYOUT_CHANGED"
+
+    assert call(api, "POST", "/zones", 409, json={
+        "greenhouse_id": first["id"], "name": "Переполнение", "area_m2": 1,
+    })["error"]["code"] == "AREA_EXCEEDED"
+    assert call(api, "PATCH", "/zones/1", 409, json={"area_m2": 26})["error"]["code"] == "AREA_EXCEEDED"
+    assert call(api, "PUT", path, 409, json={
+        **layout, "layout_version": result["layout_version"], "zones": [
+            {"id": zone["id"], "name": zone["name"], "area_m2": zone["area_m2"]} for zone in result["zones"][1:]
+        ],
+    })["error"]["code"] == "HISTORY_EXISTS"
+    assert call(api, "GET", "/farm")["greenhouses"][0] == result
+
+    new_house = call(api, "POST", "/greenhouses", 201, json={
+        "name": "Рассада", "area_m2": 60, "zones": [{"name": "Первая", "area_m2": 35}],
+    })
+    new_zone = call(api, "GET", f'/zones/{new_house["zones"][0]["id"]}')
+    assert new_house["area_m2"] == 60 and len(new_zone["sensors"]) == 2
+
+
+def test_cultivar_settings_are_saved_and_used_for_new_plantings(api):
+    varieties = call(api, "GET", "/crops")["items"]
+    assert {row["name"] for row in varieties if row["crop_type"] == "Огурцы"} >= {"Зозуля F1", "Герман F1"}
+    seed()
+    assert call(api, "GET", "/crops")["items"] == varieties
+    variety = next(row for row in varieties if row["name"] == "Зозуля F1")
+    path = f'/crops/{variety["id"]}'
+    edited = call(api, "PATCH", path, json={"growth_days": 50, "yield_kg_m2": 5, "temp_target": 24})
+    assert edited["crop_type"] == "Огурцы" and edited["growth_days"] == 50
+    planting = call(api, "POST", "/plantings", 201, json={"zone_id": 4, "crop_id": variety["id"], "quantity": 10})
+    assert planting["expected_kg"] == 200 and planting["temp_target"] == 24
+    call(api, "PATCH", path, json={"temp_target": 26, "growth_days": 55})
+    assert call(api, "GET", "/plantings?zone_id=4")["items"][0] == planting
+
+
 def test_farm_and_harvest_lifecycle(api):
     farm = call(api, "GET", "/farm")
     house = farm["greenhouses"][0]["id"]

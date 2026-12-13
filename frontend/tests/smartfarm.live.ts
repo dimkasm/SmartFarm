@@ -162,7 +162,7 @@ test('React: CRUD зон и культур, посадка и история д�
   await expect(main.getByRole('link', { name: 'A', exact: true })).toBeVisible()
 
   await main.getByRole('button', { name: 'Культуры', exact: true }).click()
-  await main.getByRole('button', { name: 'Добавить культуру' }).click()
+  await main.getByRole('button', { name: 'Добавить сорт' }).click()
   await dialog.getByLabel('Название').fill('Редис приёмки')
   for (const [label, value] of [
     ['Дней до готовности', '20'], ['Урожайность, кг/м²', '3'],
@@ -221,4 +221,31 @@ test('React: CRUD зон и культур, посадка и история д�
   await main.getByText('Завершённые посадки (1)').click()
   await expect(main.getByText('13 / 120 кг')).toBeVisible()
   await expect(main.getByRole('button', { name: 'Добавить сбор' })).toHaveCount(0)
+})
+
+
+test('редактор сохраняет четыре зоны в существующей теплице через реальный API', async ({ page }) => {
+  test.skip(process.env.SMARTFARM_E2E_ALLOW_MUTATIONS !== '1', 'Запустите на отдельном проекте Compose с чистым seed.')
+  await page.goto('/greenhouses/1')
+  const { username, password } = credentials()
+  await page.getByLabel('Имя пользователя').fill(username)
+  await page.getByLabel('Пароль', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Войти', exact: true }).click()
+  const floor = page.getByRole('group', { name: 'Зоны на плане' })
+  await expect(floor.getByRole('button')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Редактировать план' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Площадь теплицы, м²')).toHaveValue('100')
+  await expect(dialog.getByRole('button', { name: 'Убрать зону 1' })).toBeDisabled()
+  await dialog.getByLabel('Количество зон').fill('4')
+  await dialog.getByRole('button', { name: 'Разбить поровну' }).click()
+  await expect(dialog.getByRole('region', { name: 'Предпросмотр плана' }).getByText('25 м²')).toHaveCount(4)
+  const saved = page.waitForResponse((response) =>
+    response.request().method() === 'PUT' && new URL(response.url()).pathname === '/api/v1/greenhouses/1',
+  )
+  await dialog.getByRole('button', { name: 'Сохранить план' }).click()
+  expect((await saved).status()).toBe(200)
+  await expect(floor.getByRole('button')).toHaveCount(4)
+  await expect(floor.getByRole('button', { name: 'A', exact: true })).toContainText('25 м²')
+  await expect(page.getByRole('complementary', { name: 'Выбранная зона' })).toContainText('Томаты')
 })
