@@ -5,7 +5,7 @@
 ## Словарь данных
 | Таблица | Поля (помимо id) | Ограничения/смысл |
 |---|---|---|
-| farms | name TEXT, water_price_per_l NUMERIC, energy_price_per_kwh NUMERIC | оба тарифа >=0; один seed farm |
+| farms | name TEXT, water_price_per_l NUMERIC, energy_price_per_kwh NUMERIC | Уникальное название по `lower(btrim(name))`. Тарифы ≥ 0, значения по умолчанию 0.1 и 5. |
 | greenhouses | farm_id FK farms, name TEXT, area_m2? NUMERIC, layout_version INT | UNIQUE(farm_id,name). Площадь отделена от суммы площадей зон. Версия растёт при записи плана или зоны. |
 | zones | greenhouse_id FK greenhouses, name TEXT, area_m2 NUMERIC | >0; UNIQUE(greenhouse_id,name) |
 | crops | name TEXT, crop_type TEXT, growth_days INT, yield_kg_m2 NUMERIC, moisture_min/target/max NUMERIC, temp_min/target/max NUMERIC | UNIQUE(name); days/yield >0; 0<=moisture_min<target<max<=100; temp_min<target<max |
@@ -77,3 +77,5 @@ UNIQUE(sensor_id,measured_at) уже обеспечивает индекс; не
 
 ## Seed и восстановление
 Seed одной фермы: 2 теплицы, зоны A/B/C/D, площади 50/50/40/40 м², crops Tomato/Cucumber/Lettuce с условными профилями (Tomato moisture 55/65/75, temp 20/25/28, 90 дней, 3 кг/м²; Cucumber 60/72/85, temp 21/26/30, 60 дней, 4; Lettuce 50/65/80, temp 15/20/24, 35 дней, 2). A=Tomato, B=Cucumber, C=Lettuce, D свободна. Seed при времени 2026-01-01T08:00:00Z, tick=0 PAUSED. Вода 180 через REFILL; цены 0.1 ₽/л, 5 ₽/кВт·ч; initial zone states A=26°C/35%, B=32°C/70%, C=20°C/65%, D=24°C/65%. Измерения на t0. Явно документировать reset; генератор нагрузочной истории не смешивать с golden demo. Все параметры синтетические.
+
+Миграция `009_farms.sql` добавляет индекс имени и начальные значения тарифов и модельного времени для новых записей. Новая ферма создаётся вместе с собственной строкой `simulation_state` на паузе и `resource_balances` с 0 л. Существующие связи и записи сохраняются. ID теплиц и зон глобальны, названия теплиц уникальны в пределах фермы. В отчётах незакрытые запуски ограничиваются часами своей фермы.

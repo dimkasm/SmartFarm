@@ -1,6 +1,6 @@
 # 03. REST API — контракт v1
 
-Владелец BE. Префикс `/api/v1`. Одна ферма: `farm_id=1` в seed; BE разрешает по фактической seed-записи (не требовать от UI передавать id). Все числа JSON number, даты ISO UTC, enum UPPERCASE, имена snake_case. Ответы — JSON object; списки `{ "items": [...] }`, POST 201 для создания, PATCH/команды 200, DELETE 204 без тела. FastAPI `/docs` — runtime-документация, здесь согласованный baseline. BE публикует согласованные fixtures/DTO в D1, OpenAPI для базовых routes к D3 (CP1) и полный контракт runtime к D5 (CP2). Не добавлять API без изменения контракта.
+Владелец BE. Префикс `/api/v1`. Числа передаются как JSON number, даты как ISO UTC, enum в UPPERCASE, имена в snake_case. Списки возвращают `{ "items": [...] }`. Создание возвращает 201, PATCH и синхронные команды возвращают 200, DELETE возвращает 204 без тела. FastAPI публикует актуальный OpenAPI на `/docs`.
 
 Ошибки единообразны:
 ```json
@@ -12,10 +12,19 @@
 
 Публичные REST-маршруты: `POST /auth/login` и `GET /health`. Остальные запросы требуют `Authorization: Bearer <access_token>`. Некорректный JWT или отсутствие заголовка дают `401 UNAUTHORIZED` до чтения или изменения предметных данных. [JWT, настройки и ответы входа](05_authentication.md)
 
+## Контекст фермы
+
+- `farm=<id>` применяется к каталогу, теплицам и зонам, посадкам и урожаю, оборудованию, симуляции, воде, событиям и отчётам. Без параметра действует ферма с минимальным ID. Для запроса конкретного объекта сервер проверяет его принадлежность ферме и возвращает 404 при несовпадении.
+- `GET /dashboard?farm=all` возвращает общие зоны и число активных событий, `simulation=null`, `resources=null`, `farm_simulations` и `farm_alert_counts` по ID ферм. `GET /alerts?farm=all` возвращает общий журнал. Управление и отчёты принимают конкретную ферму.
+- Маршруты `/farms` и `/crops` работают с общими справочниками. Фермы доступны одному оператору с действующей сессией.
+
 ## Ресурсы и формы
 | Method + path | Body / query | Success |
 |---|---|---|
 | POST `/auth/login` | `{username,password}` | 200 `{access_token,token_type,expires_in}`; 401/422/429 при отказе |
+| GET `/farms` | — | `{items:[Farm]}` по возрастанию ID |
+| POST `/farms` | `{name}` | 201 Farm с пустым каталогом. При совпадении имени без учёта регистра 409 |
+| PATCH `/farms/{id}` | `{name}` | Farm с прежними ID и теплицами, 404 для неизвестного ID |
 | GET `/farm` | — | farm `{id,name,greenhouses:[Greenhouse]}` |
 | POST `/greenhouses` | `{name,area_m2,zones:[{name,area_m2}]}` | 201 Greenhouse с созданными зонами |
 | PUT `/greenhouses/{id}` | Те же поля + `layout_version`. Существующие зоны передаются с `id` | Greenhouse. Сохраняет план одной транзакцией |
