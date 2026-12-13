@@ -4,9 +4,12 @@ import type { FormEvent } from 'react'
 import { ApiError, isDemo, signIn } from '../api/client'
 import { demoCredentials } from '../api/demoCredentials'
 import { Field, Notice } from '../components/ui'
-import greenhouseDrawing from '../assets/greenhouse-drawing.svg'
+import { GreenhouseIllustration } from '../components/GreenhouseIllustration'
+import type { ThemeMode } from '../theme'
 
-export function Login({ reason, onSuccess }: { reason?: string; onSuccess: (token: string, expiresIn: number) => void }) {
+export function Login({ reason, onSuccess, mode, onThemeChange }: {
+  reason?: string; onSuccess: (token: string, expiresIn: number) => void; mode: ThemeMode; onThemeChange: (mode: ThemeMode) => void
+}) {
   const running = useRef(false)
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
@@ -60,31 +63,44 @@ export function Login({ reason, onSuccess }: { reason?: string; onSuccess: (toke
   }
 
   return <main className="login-page">
-    <section className="login-panel" aria-labelledby="login-heading">
-      <div className="login-brand wordmark"><span><Sprout size={24} /></span><strong>SmartFarm</strong></div>
-      <h1 id="login-heading">Вход оператора</h1>
-      <p className="login-intro">Управление теплицами и поливом</p>
-      {reason && !error && <Notice message={reason} />}
-      <form className="stack login-form" onSubmit={(event) => void submit(event)}>
-        <Field label="Имя пользователя"><input name="username" autoComplete="username" required maxLength={100} /></Field>
-        <div className="field">
-          <label htmlFor="login-password">Пароль</label>
-          <div className="password-field">
-            <input id="login-password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} />
-            <button type="button" className="password-toggle" aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setVisible((previous) => !previous)}>
-              {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-            </button>
+    <div className="login-shell">
+      <header className="login-header">
+        <div className="login-brand wordmark"><span><Sprout size={23} aria-hidden="true" /></span><strong>SmartFarm</strong></div>
+        <label className="login-theme">
+          <span className="sr-only">Тема оформления</span>
+          <select value={mode} onChange={(event) => {
+            const value = event.currentTarget.value
+            if (value === 'system' || value === 'light' || value === 'dark') onThemeChange(value)
+          }}>
+            <option value="system">Как в системе</option>
+            <option value="light">Светлая тема</option>
+            <option value="dark">Тёмная тема</option>
+          </select>
+        </label>
+      </header>
+      <section className="login-panel" aria-labelledby="login-heading">
+        <h1 id="login-heading">Вход оператора</h1>
+        <p className="login-intro">Управление теплицами и поливом</p>
+        {reason && !error && <Notice message={reason} />}
+        <form className="stack login-form" onSubmit={(event) => void submit(event)}>
+          <Field label="Имя пользователя"><input name="username" autoComplete="username" required maxLength={100} /></Field>
+          <div className="field">
+            <label htmlFor="login-password">Пароль</label>
+            <div className="password-field">
+              <input id="login-password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} />
+              <button type="button" className="password-toggle" aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setVisible((previous) => !previous)}>
+                {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
-        </div>
-        <Notice message={error && (blocked ? `${error} Повторите через ${wait} с.` : error)} />
-        <button className="button primary" disabled={pending || blocked} type="submit">
-          {pending ? 'Проверяем данные…' : 'Войти'}<ArrowRight size={17} aria-hidden="true" />
-        </button>
-      </form>
-      {isDemo && <div className="login-demo"><small>Для просмотра используйте <code>{demoCredentials.username}</code> и <code>{demoCredentials.password}</code></small></div>}
-    </section>
-    <div className="login-visual" aria-hidden="true">
-      <img src={greenhouseDrawing} alt="" width={560} height={456} />
+          <Notice message={error && (blocked ? `${error} Повторите через ${wait} с.` : error)} />
+          <button className="button primary" disabled={pending || blocked} type="submit">
+            {pending ? 'Проверяем данные…' : 'Войти'}<ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </form>
+        {isDemo && <div className="login-demo"><small>Для просмотра используйте <code>{demoCredentials.username}</code> и <code>{demoCredentials.password}</code></small></div>}
+      </section>
+      <GreenhouseIllustration />
     </div>
   </main>
 }

@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react'
 import type { Reading } from '../api/types'
 import { number, time } from '../format'
 
-export function TimeChart({ readings, low, high, target, unit, tone }: {
-  readings: Reading[]; low: number; high: number; target?: number; unit: string; tone: 'wet' | 'warm'
+export function TimeChart({ readings, low, high, target, lowLimit, highLimit, unit, tone }: {
+  readings: Reading[]; low: number; high: number; target?: number; lowLimit?: number; highLimit?: number; unit: string; tone: 'wet' | 'warm'
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const first = readings[0]
@@ -17,11 +17,13 @@ export function TimeChart({ readings, low, high, target, unit, tone }: {
 
     const begin = Date.parse(first.measured_at)
     const duration = Date.parse(last.measured_at) - begin
-    const accent = tone === 'wet' ? '#3d7755' : '#9a602b'
-    const fill = tone === 'wet' ? '#e2efe4' : '#f5eadb'
 
     function draw(width: number, height: number) {
       if (!canvas || !context || width <= 0 || height <= 0) return
+      const styles = getComputedStyle(canvas)
+      const color = (name: string) => styles.getPropertyValue(name).trim()
+      const accent = color(tone === 'wet' ? '--green' : '--warn-ink')
+      const fill = color(tone === 'wet' ? '--accent-soft' : '--warn-bg')
       const ratio = window.devicePixelRatio || 1
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
@@ -31,14 +33,14 @@ export function TimeChart({ readings, low, high, target, unit, tone }: {
       const valueY = (value: number) => 8 + (high - value) / (high - low) * (plotBottom - 8)
       const timeX = (value: string) => duration === 0 ? (width + inset) / 2 : inset + (Date.parse(value) - begin) / duration * (width - inset - 7)
 
-      context.font = '10px Onest Variable, sans-serif'
+      context.font = '10px Golos Text Variable, sans-serif'
       context.textBaseline = 'middle'
       for (let index = 0; index < 3; index++) {
         const value = low + (high - low) * index / 2
         const y = valueY(value)
-        context.fillStyle = '#637367'
+        context.fillStyle = color('--muted')
         context.fillText(number(value, 0), 0, y)
-        context.strokeStyle = '#e0e8df'
+        context.strokeStyle = color('--line')
         context.beginPath()
         context.moveTo(inset, y)
         context.lineTo(width, y)
@@ -64,10 +66,11 @@ export function TimeChart({ readings, low, high, target, unit, tone }: {
         context.stroke()
       }
 
-      if (target !== undefined && target >= low && target <= high) {
-        const y = valueY(target)
-        context.setLineDash([4, 4])
-        context.strokeStyle = '#7b8b7e'
+      for (const [value, isTarget] of [[lowLimit, false], [highLimit, false], [target, true]] as const) {
+        if (value === undefined || value < low || value > high) continue
+        const y = valueY(value)
+        context.setLineDash(isTarget ? [2, 4] : [6, 4])
+        context.strokeStyle = color(isTarget ? '--muted' : '--bad-ink')
         context.lineWidth = 1
         context.beginPath()
         context.moveTo(inset, y)
@@ -84,8 +87,10 @@ export function TimeChart({ readings, low, high, target, unit, tone }: {
 
     const observer = new ResizeObserver(([entry]) => draw(entry.contentRect.width, entry.contentRect.height))
     observer.observe(canvas)
-    return () => observer.disconnect()
-  }, [first, last, readings, low, high, target, tone])
+    const theme = new MutationObserver(() => draw(canvas.clientWidth, canvas.clientHeight))
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] })
+    return () => { observer.disconnect(); theme.disconnect() }
+  }, [first, last, readings, low, high, target, lowLimit, highLimit, tone])
 
   const observed = readings.map((reading) => reading.value)
   return <>

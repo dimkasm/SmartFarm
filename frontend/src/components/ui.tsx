@@ -2,16 +2,17 @@ import { AlertCircle, ArrowRight, Inbox, RotateCw } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 
-import { navigate } from '../navigation'
+import { navigate, scopedHref } from '../navigation'
 
 export function Link({ href = '/', onClick, ...props }: ComponentProps<'a'>) {
+  const target = scopedHref(href)
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event)
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0 || !href.startsWith('/')) return
     event.preventDefault()
-    navigate(href)
+    navigate(target)
   }
-  return <a href={href} onClick={follow} {...props} />
+  return <a href={target} onClick={follow} {...props} />
 }
 
 export function PageTitle({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {

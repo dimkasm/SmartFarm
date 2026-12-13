@@ -55,7 +55,11 @@ def create_app():
     def zone_page(zone_id: int):
         return index()
 
-    for path in ("/", "/farm", "/login", "/resources", "/alerts", "/reports"):
+    @app.get("/greenhouses/{greenhouse_id:int}", include_in_schema=False)
+    def greenhouse_page(greenhouse_id: int):
+        return index()
+
+    for path in ("/", "/farm", "/login", "/resources", "/alerts", "/reports", "/appearance"):
         app.add_api_route(path, index, methods=["GET"], include_in_schema=False)
     return app
 

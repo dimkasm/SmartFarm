@@ -1,9 +1,8 @@
-import { Bell, ChartNoAxesCombined, ChevronRight, Droplets, LayoutGrid, LogOut, Sprout, Warehouse } from 'lucide-react'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { dashboardPath } from './api/client'
-import { endSession, expireSessionIfNeeded, getSession, startSession, subscribeSession } from './api/session'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { dashboardPath, isDemo } from './api/client'
+import { expireSessionIfNeeded, getSession, startSession, subscribeSession } from './api/session'
 import { useResource } from './api/hooks'
-import type { DashboardData, ZoneOverview } from './api/types'
+import type { Farm, Items, WorkspaceDashboard } from './api/types'
 import { Alerts } from './pages/Alerts'
 import { Dashboard } from './pages/Dashboard'
 import { Login } from './pages/Login'
@@ -11,31 +10,25 @@ import { FarmPage } from './pages/Farm'
 import { Reports } from './pages/Reports'
 import { ResourcesPage } from './pages/Resources'
 import { ZonePage } from './pages/Zone'
-import { Empty, Link, Notice, PageTitle } from './components/ui'
-import { number } from './format'
-import { navigate } from './navigation'
+import { Appearance } from './pages/Appearance'
+import { Empty, Link, Notice, PageTitle, Panel } from './components/ui'
+import { WorkspaceBar, WorkspaceNav } from './components/WorkspaceNav'
+import { linkToFarm, sections } from './workspaceRoutes'
+import { changeSearch, currentLocation, navigate, subscribeLocation } from './navigation'
+import { isIdList, usePreference } from './preferences'
+import { useTheme } from './theme'
 
-const navigation = [
-  { path: '/', label: 'Обзор', Icon: LayoutGrid },
-  { path: '/farm', label: 'Ферма', Icon: Warehouse },
-  { path: '/resources', label: 'Ресурсы', Icon: Droplets },
-  { path: '/alerts', label: 'События', Icon: Bell },
-  { path: '/reports', label: 'Отчёты', Icon: ChartNoAxesCombined },
-]
-function subscribe(callback: () => void) {
-  window.addEventListener('popstate', callback)
-  return () => window.removeEventListener('popstate', callback)
-}
-function getPath() { return location.pathname.replace(/\/$/, '') || '/' }
-
-function returnPath(path: string) {
-  return navigation.some((item) => item.path === path) || /^\/zones\/\d+$/.test(path) ? path : '/'
+function returnPath(target: string) {
+  const path = target.split('?')[0]
+  return sections.some((item) => item.path === path) || /^\/(?:zones|greenhouses)\/\d+$/.test(path) ? target : '/'
 }
 
 export function App() {
-  const path = useSyncExternalStore(subscribe, getPath)
+  const url = useSyncExternalStore(subscribeLocation, currentLocation)
+  const path = url.split('?')[0].replace(/\/$/, '') || '/'
   const session = useSyncExternalStore(subscribeSession, getSession)
-  const destination = useRef(returnPath(path))
+  const destination = useRef(returnPath(url))
+  const theme = useTheme()
 
   useEffect(() => {
     window.addEventListener('focus', expireSessionIfNeeded)
@@ -48,86 +41,105 @@ export function App() {
 
   useEffect(() => {
     if (session.status === 'signed-out' && path !== '/login') {
-      destination.current = returnPath(path)
+      destination.current = returnPath(url)
       navigate('/login', true)
     }
-  }, [path, session])
+  }, [path, url, session])
 
   if (session.status === 'signed-out') {
     const reason = session.reason === 'expired' || session.reason === 'rejected'
       ? 'Сеанс завершён. Войдите снова.' : undefined
-    return <Login reason={reason} onSuccess={(token, expiresIn) => {
+    return <Login reason={reason} mode={theme.mode} onThemeChange={theme.setMode} onSuccess={(token, expiresIn) => {
       navigate(destination.current, true)
       startSession(token, expiresIn)
     }} />
   }
 
-  return <Workspace path={path === '/login' ? '/' : path} />
+  const search = new URLSearchParams(url.split('?')[1])
+  return <Workspace key={isDemo ? search.get('farm') ?? 'all' : 'api'} path={path === '/login' ? '/' : path} search={search} theme={theme} />
 }
 
-function Workspace({ path }: { path: string }) {
-  const dashboard = useResource<DashboardData>(dashboardPath, 2000)
+function Workspace({ path, search, theme }: { path: string; search: URLSearchParams; theme: ReturnType<typeof useTheme> }) {
+  const liveFarm = useResource<Farm>(isDemo ? null : '/farm')
+  const demoFarms = useResource<Items<Farm>>(isDemo ? '/farms' : null)
+  const farms = isDemo ? demoFarms.data?.items ?? [] : liveFarm.data ? [liveFarm.data] : []
+  const farmResource = isDemo ? demoFarms : liveFarm
   const zoneId = path.match(/^\/zones\/(\d+)$/)?.[1]
-  const currentNav = zoneId ? '/farm' : path
-  const sim = dashboard.data?.simulation
-  const active = dashboard.data?.active_alert_count
+  const houseId = path.match(/^\/greenhouses\/(\d+)$/)?.[1]
+  const objectFarm = farms.find((farm) => farm.greenhouses.some((house) => houseId
+    ? house.id === Number(houseId) : zoneId && house.zones.some((zone) => zone.id === Number(zoneId))))
+  const requested = search.get('farm') ?? 'all'
+  const scope = isDemo ? requested : ''
+  const activeFarm = isDemo ? farms.find((farm) => String(farm.id) === scope) : farms[0]
+  const dashboard = useResource<WorkspaceDashboard>(path === '/appearance' ? null : dashboardPath, 2000)
+  const [starred, setStarred] = usePreference(`smartfarm.${isDemo ? 'demo' : 'api'}.starred`, [], isIdList)
+  const [recent, setRecent] = usePreference(`smartfarm.${isDemo ? 'demo' : 'api'}.recent`, [], isIdList)
+  const redirectFarm = isDemo && farms.length && objectFarm && scope === 'all' ? objectFarm.id : undefined
+
+  useEffect(() => {
+    if (redirectFarm !== undefined) changeSearch({ farm: String(redirectFarm) }, true)
+  }, [redirectFarm])
 
   useEffect(() => {
     window.scrollTo(0, 0)
     document.querySelector<HTMLElement>('#main-content')?.focus({ preventScroll: true })
   }, [path])
 
-  let page
-  if (path === '/') page = <Dashboard dashboard={dashboard} />
-  else if (path === '/farm') page = <FarmPage refreshOverview={dashboard.refresh} />
-  else if (zoneId) page = <ZonePage key={zoneId} id={Number(zoneId)} simulatedAt={sim?.simulated_at} refreshOverview={dashboard.refresh} />
-  else if (path === '/resources') page = <ResourcesPage simulatedAt={sim?.simulated_at} zones={dashboard.data?.zones ?? []} refreshOverview={dashboard.refresh} />
-  else if (path === '/alerts') page = <Alerts zones={dashboard.data?.zones ?? []} refreshOverview={dashboard.refresh} />
-  else if (path === '/reports') page = <Reports simulatedAt={sim?.simulated_at} zones={dashboard.data?.zones ?? []} />
-  else page = <><PageTitle title="Страница не найдена" /><Empty title="Проверьте адрес" /><Link className="button" href="/">Вернуться к обзору</Link></>
+  const recordZone = useCallback((id: number) => {
+    if (recent[0] !== id) setRecent([id, ...recent.filter((item) => item !== id)].slice(0, 12))
+  }, [recent, setRecent])
 
-  return <div className="app">
+  function toggleStar(id: number) {
+    setStarred(starred.includes(id) ? starred.filter((item) => item !== id) : [id, ...starred])
+  }
+
+  return <div className="app work-app">
     <a className="skip" href="#main-content">Перейти к содержимому</a>
-    <aside className="side">
-      <Link href="/" className="wordmark" aria-label="SmartFarm"><span><Sprout size={24} strokeWidth={2} /></span><strong>SmartFarm</strong></Link>
-      <nav aria-label="Разделы SmartFarm">
-        {navigation.map(({ path: href, label, Icon }) => <Link key={href} href={href} aria-label={href === '/alerts' && active ? `События, активных: ${active}` : label} aria-current={currentNav === href ? 'page' : undefined}>
-          <Icon size={19} aria-hidden="true" /><span>{label}</span>{href === '/alerts' && !!active && <small>{active}</small>}
-        </Link>)}
-      </nav>
-      <ZoneShortcuts zones={dashboard.data?.zones ?? []} current={path} stale={!!dashboard.error} />
-      <button className="sign-out" onClick={() => endSession('logout')} aria-label="Выйти"><LogOut size={17} aria-hidden="true" /><span>Выйти</span></button>
-    </aside>
+    <WorkspaceNav path={path} current={zoneId || houseId ? '/farm' : path} farms={farms} demo={isDemo}
+      starred={starred} recent={recent} active={dashboard.data?.active_alert_count} />
     <div className="workspace">
+      <WorkspaceBar farms={farms} scope={scope} demo={isDemo} />
       <main id="main-content" tabIndex={-1} className="main">
-        {path !== '/' && !sim && <Notice message={dashboard.error} retry={dashboard.refresh} />}
-        {page}
+        {path !== '/appearance' && <Notice message={farmResource.error} retry={farmResource.refresh} stale={!!farms.length} />}
+        <WorkspacePage dashboard={dashboard} path={path} search={search} theme={theme} zoneId={zoneId} houseId={houseId}
+          farms={farms} activeFarm={activeFarm} scope={scope} loadingFarm={farmResource.loading || redirectFarm !== undefined}
+          refreshFarm={farmResource.refresh} starred={starred} toggleStar={toggleStar} recordZone={recordZone} />
       </main>
     </div>
   </div>
 }
 
-function ZoneShortcuts({ zones, current, stale }: { zones: ZoneOverview[]; current: string; stale: boolean }) {
-  if (!zones.length) return null
-  const houses = new Map<number, ZoneOverview[]>()
-  for (const zone of zones) {
-    const group = houses.get(zone.greenhouse_id) ?? []
-    group.push(zone)
-    houses.set(zone.greenhouse_id, group)
+function WorkspacePage({ dashboard, path, search, theme, zoneId, houseId, farms, activeFarm, scope, loadingFarm, refreshFarm, starred, toggleStar, recordZone }: {
+  dashboard: ReturnType<typeof useResource<WorkspaceDashboard>>; path: string; search: URLSearchParams; theme: ReturnType<typeof useTheme>; zoneId?: string; houseId?: string; farms: Farm[]; activeFarm?: Farm;
+  scope: string; loadingFarm: boolean; refreshFarm: () => void; starred: number[]; toggleStar: (id: number) => void; recordZone: (id: number) => void
+}) {
+  const data = dashboard.data
+  const zones = data?.zones ?? []
+  const sim = data?.simulation
+  const allFarms = isDemo && !activeFarm
+  const inScope = activeFarm ? [activeFarm] : farms
+
+  if (path === '/appearance') return <Appearance theme={theme} />
+  if (path === '/') return <Dashboard dashboard={dashboard} farms={inScope} demo={isDemo} allFarms={allFarms} />
+  if (path === '/farm' || houseId) return <FarmPage key={houseId ?? 'catalog'} farms={inScope} allFarms={allFarms} demo={isDemo} houseId={houseId ? Number(houseId) : undefined}
+    dashboard={data} dashboardError={dashboard.error} loading={loadingFarm} search={search} refresh={() => { refreshFarm(); dashboard.refresh() }} />
+  if (zoneId && !(allFarms && loadingFarm)) {
+    if (!allFarms) return <ZonePage key={zoneId} id={Number(zoneId)} simulatedAt={sim?.simulated_at} farm={activeFarm} starred={starred.includes(Number(zoneId))}
+      toggleStar={toggleStar} recordZone={recordZone} selectedEvent={Number(search.get('event')) || undefined} refreshOverview={dashboard.refresh} />
+    return <><PageTitle title="Зона не найдена" /><Link className="button" href="/farm">Открыть каталог</Link></>
   }
-  return <section className="side-zones" aria-label="Быстрый доступ к зонам">
-    <Link href="/farm" className="side-zones-title">Теплицы <ChevronRight size={14} aria-hidden="true" /></Link>
-    {stale && <small className="side-stale">Последние полученные данные</small>}
-    {Array.from(houses.values(), (group) => <div className="side-house" key={group[0].greenhouse_id}>
-      <small>{group[0].greenhouse_name}</small>
-      <div className="side-zone-grid">{group.map((zone) => {
-        const path = `/zones/${zone.id}`
-        const sensor = zone.sensors.find(({ kind }) => kind === 'TEMP')
-        const temperature = sensor && !sensor.is_stale && sensor.value !== null ? `${number(sensor.value, 1)}°` : '—'
-        return <Link key={zone.id} href={path} aria-current={current === path ? 'page' : undefined}>
-          <span>{zone.name}</span><b>{temperature}</b>
-        </Link>
-      })}</div>
-    </div>)}
-  </section>
+  if (zoneId) return null
+  if (path === '/alerts') return <Alerts key={search.get('event') ?? search.get('zone') ?? ''} zones={zones} farms={inScope} demo={isDemo} query={search} refreshOverview={dashboard.refresh} />
+  if (path === '/resources' || path === '/reports') {
+    if (allFarms) return <>
+      <PageTitle title={path === '/resources' ? 'Ресурсы' : 'Отчёты'} />
+      <Panel title="Выберите ферму">
+        <div className="row">{farms.map((farm) => <Link key={farm.id} href={linkToFarm(path, farm.id, true)} className="button">{farm.name}</Link>)}</div>
+      </Panel>
+    </>
+    return <><Notice message={dashboard.error} retry={dashboard.refresh} stale={!!data} />
+      {path === '/resources' ? <ResourcesPage farmId={activeFarm?.id} simulatedAt={sim?.simulated_at} zones={zones} refreshOverview={dashboard.refresh} />
+      : <Reports simulatedAt={sim?.simulated_at} zones={zones} />}</>
+  }
+  return <><PageTitle title="Страница не найдена" /><Empty title="Проверьте адрес" /><Link className="button" href={scope === 'all' ? '/?farm=all' : '/'}>Вернуться к обзору</Link></>
 }

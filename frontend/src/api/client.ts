@@ -40,8 +40,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const signals = [init?.signal, session?.signal].filter((signal): signal is AbortSignal => !!signal)
   const signal = signals.length ? AbortSignal.any(signals) : undefined
   const options = { ...init, headers, signal }
+  const demoFarm = isDemo ? new URLSearchParams(location.search).get('farm') : null
+  const demoPath = demoFarm ? `${path}${path.includes('?') ? '&' : '?'}farm=${encodeURIComponent(demoFarm)}` : path
   const response = isDemo
-    ? await (await import('./fixtures')).demoFetch(path, options)
+    ? await (await import('./fixtures')).demoFetch(demoPath, options)
     : await fetch(`/api/v1${path}`, { ...options, cache: 'no-store', redirect: 'error' })
 
   signal?.throwIfAborted()

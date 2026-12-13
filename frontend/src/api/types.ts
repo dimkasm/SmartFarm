@@ -96,6 +96,15 @@ export interface DashboardData {
   zones: ZoneOverview[]
   active_alert_count: number
 }
+export interface AllFarmsDashboard {
+  simulation: null
+  resources: null
+  farm_simulations: Record<number, SimState>
+  farm_alert_counts: Record<number, Record<Alert['severity'], number>>
+  zones: ZoneOverview[]
+  active_alert_count: number
+}
+export type WorkspaceDashboard = DashboardData | AllFarmsDashboard
 export interface Movement {
   id: Id
   kind: ResourceKind

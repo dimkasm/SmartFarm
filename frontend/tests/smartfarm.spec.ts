@@ -41,6 +41,7 @@ async function intercept(page: Page, handle: (route: Route, url: URL) => Promise
     const response = handle(route, url)
     if (response) return response
     if (url.pathname === '/api/v1/dashboard') return route.fulfill({ json: dashboard })
+    if (url.pathname === '/api/v1/farm') return route.fulfill({ json: { id: 1, name: 'Ферма браузерных тестов', greenhouses: [] } })
     if (url.pathname === '/api/v1/resources') return route.fulfill({ json: resources })
     if (url.pathname === '/api/v1/alerts' || url.pathname === '/api/v1/resources/movements') {
       return route.fulfill({ json: { items: [], total: 0 } })
@@ -541,4 +542,29 @@ test('T029: ошибка сохранения зоны оставляет имя
   await page.getByRole('button', { name: 'Удалить Зона E' }).click()
   await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Зона E' })).toHaveCount(0)
+})
+
+
+test('тему входа можно менять до авторизации, выбор и иллюстрация сохраняются', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/login')
+  const selector = page.getByRole('combobox', { name: 'Тема оформления' })
+  const artwork = page.locator('.login-illustration canvas')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(artwork).toBeInViewport()
+  await expect.poll(() => artwork.evaluate((canvas: HTMLCanvasElement) =>
+    canvas.width > 0 && !!canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value > 0),
+  )).toBe(true)
+  await selector.selectOption('light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.reload()
+  await expect(selector).toHaveValue('light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.setViewportSize({ width: 375, height: 812 })
+  const form = await page.getByRole('button', { name: 'Войти', exact: true }).boundingBox()
+  const drawing = await artwork.boundingBox()
+  expect(form!.y + form!.height).toBeLessThan(drawing!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  await selector.selectOption('dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })

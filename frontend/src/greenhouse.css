@@ -1,0 +1,177 @@
+:root {
+  --drawing-grid: hsl(var(--h) var(--t) 82%);
+  --drawing-paper: hsl(var(--h) var(--t) 94%);
+  --structure: hsl(var(--h) 21% 47%);
+  --bed-soil: hsl(39 21% 74%);
+  --bed-leaf: hsl(var(--h) 35% 54%);
+  --bed-leaf-light: hsl(var(--h) 36% 68%);
+  --bed-empty: hsl(39 19% 63%);
+}
+:root[data-theme=dark] {
+  --drawing-grid: hsl(var(--h) var(--t) 18%);
+  --drawing-paper: hsl(var(--h) calc(var(--t) * .8) 10%);
+  --structure: hsl(var(--h) 16% 46%);
+  --bed-soil: hsl(42 14% 21%);
+  --bed-leaf: hsl(var(--h) 26% 36%);
+  --bed-leaf-light: hsl(var(--h) 34% 50%);
+  --bed-empty: hsl(40 14% 35%);
+}
+
+.house-toolband { display: flex; flex-wrap: wrap; gap: 5px 16px; align-items: center; padding: 7px 0; margin-bottom: 14px; border-block: 1px solid var(--line); }
+.greenhouse-switcher { display: flex; flex-wrap: wrap; gap: 7px; }
+.plan-jump { display: none; }
+@media (max-width: 1100px) { .plan-jump { display: inline-flex; min-height: 44px; font-size: 12px; } }
+.greenhouse-switcher a {
+  display: inline-flex; gap: 8px; align-items: center; padding: 0 14px; min-height: 44px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 580; text-decoration: none;
+}
+.greenhouse-switcher a:hover { background: var(--surface-hover); color: var(--ink); }
+.greenhouse-switcher a[aria-current] { background: var(--accent-soft); border-color: var(--control-line); color: var(--green); }
+
+.greenhouse-drawing, .greenhouse-preview {
+  background-color: var(--drawing-paper);
+  background-image: linear-gradient(to right, var(--drawing-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--drawing-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.greenhouse-preview {
+  position: relative; display: grid; place-items: center; min-height: 113px; padding: 14px 18px; overflow: hidden;
+  border-bottom: 1px solid var(--line); background-size: 14px 14px;
+}
+.preview-shell {
+  width: 90%; max-width: 180px; position: relative; isolation: isolate; overflow: hidden;
+  transform: perspective(345px) rotateX(27deg) rotateZ(-10deg);
+  border: 3px double var(--structure); border-radius: 22px 22px 10px 10px; padding: 8px 8px 12px;
+  background: var(--surface-muted); box-shadow: 4px 7px 0 var(--control-line);
+  transition: transform 250ms cubic-bezier(.22, .7, .23, 1), box-shadow 250ms ease;
+}
+.house-tile:is(:hover, :focus-visible) .preview-shell { transform: perspective(345px) rotateX(16deg) rotateZ(-6deg) translateY(-3px); box-shadow: 5px 9px 0 var(--control-line); }
+.preview-floor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.preview-floor[data-single=true] { grid-template-columns: 1fr; }
+.preview-bed { display: block; min-width: 0; min-height: 19px; position: relative; padding: 2px; border: 1px solid transparent; border-radius: 4px; background: var(--bed-soil); }
+.preview-bed[data-alert=true] { border-color: var(--warn-ink); background: var(--warn-bg); }
+.preview-bed .bed-rows { height: 100%; gap: 2px; }
+.preview-bed .bed-rows i { border-radius: 2px; }
+.preview-canopy {
+  position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 23%, color-mix(in srgb, var(--structure) 42%, transparent) 23.5% 24.5%, transparent 25% 25.5%),
+    linear-gradient(to bottom, var(--glass-rim), transparent 42%, color-mix(in srgb, var(--structure) 24%, transparent) 50%, transparent 53%);
+  opacity: .8;
+  transition: opacity 210ms ease;
+}
+.house-tile:is(:hover, :focus-visible) .preview-canopy { opacity: .24; }
+.preview-entry { position: absolute; bottom: 0; left: 50%; width: 20px; height: 6px; transform: translateX(-50%); border-inline: 1px solid var(--structure); background: var(--drawing-paper); }
+.preview-empty { min-height: 23px; }
+.preview-more { position: absolute; bottom: 4px; right: 7px; font-size: 11px; color: var(--green); }
+.house-map[data-featured=true] { grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr)); gap: 12px; }
+.house-map[data-featured=true] .greenhouse-preview { min-height: 157px; }
+.house-map[data-featured=true] .preview-shell { max-width: 235px; padding: 16px 13px 20px; }
+.house-map[data-featured=true] .preview-floor { column-gap: 18px; }
+.house-map[data-featured=true] .preview-bed { min-height: 38px; padding: 4px; }
+.house-map[data-featured=true] .house-tile-body { padding: 12px 14px; }
+.house-map[data-featured=true] .house-tile-body strong { font-size: 18px; }
+.house-list .greenhouse-preview { min-height: 66px; padding: 7px 5px; }
+.house-list .preview-shell { padding: 4px 4px 7px; border-radius: 9px; }
+.house-list .preview-floor { gap: 2px 4px; }
+.house-list .preview-bed { min-height: 12px; }
+.house-list .preview-bed .bed-rows { gap: 1px; }
+
+.greenhouse-workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .39fr); gap: 12px; align-items: start; margin-bottom: 16px; }
+.greenhouse-map-panel { padding: clamp(12px, 2vw, 19px); }
+.greenhouse-map-panel .panel-head h2 { font-size: 20px; }
+.plan-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 9px; }
+.plan-layers { flex-wrap: wrap; border: 1px solid var(--line); }
+.plan-layers button { min-height: 44px; padding: 0 9px; font-size: 12px; }
+.greenhouse-drawing { padding: clamp(9px, 2vw, 22px); border: 1px solid var(--line); border-radius: 14px; }
+.drawing-top { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 580; margin-bottom: 12px; }
+.drawing-top span:last-child { text-align: right; }
+.greenhouse-frame {
+  position: relative; isolation: isolate; padding: clamp(9px, 1.65vw, 20px); border: 4px double var(--structure);
+  border-radius: 34px 34px 14px 14px; background: var(--surface-muted);
+  box-shadow: inset 0 0 0 3px var(--glass-rim), 0 5px 0 var(--control-line);
+}
+.greenhouse-floor { display: grid; position: relative; z-index: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 9px; column-gap: clamp(20px, 4vw, 54px); }
+.greenhouse-floor[data-single=true] { grid-template-columns: 1fr; }
+.greenhouse-aisle {
+  position: absolute; width: clamp(16px, 3.2vw, 42px); inset: 5px auto -4px 50%; transform: translateX(-50%);
+  border-inline: 1px solid var(--control-line);
+  background: repeating-linear-gradient(to bottom, var(--surface-subtle) 0 9px, var(--line) 9px 10px);
+  display: grid; place-items: end center; padding-bottom: 5px; color: var(--muted);
+}
+.greenhouse-aisle span { writing-mode: vertical-rl; font-size: 10px; font-weight: 580; }
+.greenhouse-floor[data-single=true] + .greenhouse-aisle { width: 20px; inset: auto auto -4px 50%; height: 13px; overflow: hidden; }
+.greenhouse-floor[data-single=true] + .greenhouse-aisle span { visibility: hidden; }
+.drawing-entry { display: flex; justify-content: center; align-items: center; gap: 4px; margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+
+.plan-bed {
+  min-width: 0; min-height: 143px; display: grid; grid-template-rows: auto minmax(62px, 1fr) auto; gap: 7px;
+  padding: clamp(6px, 1.3vw, 12px); border: 1px solid var(--control-line); border-radius: 12px; text-align: left;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+  transition: border-color 170ms ease, box-shadow 210ms ease, transform 210ms ease;
+}
+.plan-bed[data-alert=true] { border-color: var(--warn-ink); }
+.plan-bed[aria-pressed=true] { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
+.plan-bed:hover:not([aria-pressed=true]) { transform: translateY(-2px); box-shadow: 0 3px 8px var(--glass-shadow); }
+.plan-bed:active { transform: scale(.98); }
+.bed-heading { display: flex; justify-content: space-between; gap: 4px; min-width: 0; align-items: flex-start; }
+.bed-heading strong { overflow-wrap: anywhere; min-width: 0; font-size: 13px; }
+.bed-alert { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; padding: 1px 3px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-ink); font-size: 10px; }
+.bed-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; gap: clamp(3px, .9vw, 10px); }
+.plan-bed .bed-rows { min-height: 62px; padding: 5px; border-radius: 6px; background: var(--bed-soil); }
+.bed-rows i { display: block; border-radius: 12px; background: repeating-linear-gradient(to bottom, var(--bed-empty) 0 3px, transparent 3px 6px); }
+[data-planted=true] > .bed-rows i {
+  background:
+    radial-gradient(ellipse 42% 36% at 31% 29%, var(--bed-leaf-light) 30%, transparent 80%),
+    radial-gradient(ellipse 42% 36% at 65% 68%, var(--bed-leaf-light) 30%, transparent 80%),
+    var(--bed-leaf);
+  background-size: 9px 10px;
+}
+[data-planted=true] > .bed-rows i:nth-child(2) { background-position: 0 3px; }
+.bed-details { display: grid; gap: 2px; min-width: 0; color: var(--ink); font-size: 12px; font-weight: 610; overflow-wrap: anywhere; animation: plan-reveal 190ms ease both; }
+.bed-details > :is(span, small) { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; min-width: 0; }
+.bed-details [data-running=true] { color: var(--green); }
+.bed-details [data-running=true] svg { animation: equipment-response 410ms ease-out both; }
+.plan-legend { display: flex; gap: 6px 12px; flex-wrap: wrap; color: var(--muted); font-size: 11px; margin-top: 11px; }
+.plan-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.plan-legend i { width: 12px; height: 8px; border-radius: 3px; background: var(--bed-empty); }
+.plan-legend i[data-type=planted] { background: var(--bed-leaf); }
+.plan-legend svg { color: var(--warn-ink); }
+
+.plan-inspector { scroll-margin-block-start: 10px; display: grid; align-content: start; gap: 11px; padding: 15px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); animation: plan-reveal 210ms ease both; }
+.inspector-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 7px; }
+.inspector-heading div { min-width: 0; }
+.inspector-heading h2 { font-size: 22px; overflow-wrap: anywhere; }
+.inspector-heading p { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.inspector-alert { display: inline-flex; padding: 0 8px; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; text-decoration: none; border-radius: 9px; background: var(--warn-bg); color: var(--warn-ink); }
+.inspector-alert:hover { text-decoration: underline; }
+.inspector-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.inspector-readings > div { display: grid; gap: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
+.inspector-readings small { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.inspector-readings strong { font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.inspector-updated { color: var(--muted); font-size: 11px; }
+.inspector-harvest { display: grid; gap: 4px; padding: 9px 0 1px; border-top: 1px solid var(--line); }
+.inspector-harvest progress { width: 100%; height: 6px; accent-color: var(--green); }
+.plan-equipment summary { display: flex; min-height: 44px; justify-content: space-between; align-items: center; gap: 3px; color: var(--green); cursor: pointer; font-weight: 640; }
+.plan-equipment[open] summary svg { transform: rotate(180deg); }
+.plan-equipment > div { display: grid; gap: 7px; }
+.plan-equipment .equipment { padding: 8px; }
+.inspector-open.button { justify-content: space-between; font-size: 12px; white-space: normal; }
+
+@keyframes plan-reveal { from { opacity: .48; transform: translateY(3px); } }
+@keyframes equipment-response { from { opacity: .65; transform: rotate(-35deg) scale(.8); } }
+@media (max-width: 1100px) {
+  .greenhouse-workbench { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 490px) {
+  .plan-layers button { padding: 0 7px; }
+  .plan-layers button svg { display: none; }
+  .plan-bed { min-height: 133px; grid-template-rows: auto minmax(46px, 1fr) auto; }
+  .plan-bed .bed-rows { min-height: 46px; }
+  .bed-heading strong { font-size: 12px; }
+  .bed-details { font-size: 11px; }
+  .bed-details small { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .house-tile:is(:hover, :focus-visible) .preview-shell { transform: perspective(345px) rotateX(27deg) rotateZ(-10deg); }
+  .plan-bed:is(:hover, :active) { transform: none; }
+}

@@ -6,7 +6,12 @@ test.beforeAll(async ({ request }) => {
   expect(await health.json()).toMatchObject({ status: 'ok', db: true })
 })
 
-test('REST защищает чтение и команды, health доступен без токена', async ({ request }) => {
+test('REST защищает чтение и команды, health и прямые ссылки доступны без токена', async ({ request }) => {
+  for (const path of ['/greenhouses/2', '/appearance']) {
+    const shell = await request.get(path)
+    expect(shell.status()).toBe(200)
+    expect(shell.headers()['content-type']).toContain('text/html')
+  }
   for (const headers of [{}, { Authorization: 'Bearer invalid-token' }]) {
     const read = await request.get('/api/v1/dashboard', { headers })
     expect(read.status()).toBe(401)
@@ -102,4 +107,116 @@ test('React: шаг, отчёт, фильтр журнала и истечени
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('alert')).toContainText('Сеанс завершён')
   await expect(page.getByRole('table')).toHaveCount(0)
+})
+
+test('React: CRUD зон и культур, посадка и история двух сборов на реальном API', async ({ page }) => {
+  test.skip(process.env.SMARTFARM_E2E_ALLOW_MUTATIONS !== '1', 'Запустите на отдельном проекте Compose с чистым seed.')
+  await page.goto('/farm')
+  const { username, password } = credentials()
+  await page.getByLabel('Имя пользователя').fill(username)
+  await page.getByLabel('Пароль', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Войти', exact: true }).click()
+  await expect(page).toHaveURL('/farm')
+
+  const main = page.getByRole('main')
+  await main.getByRole('searchbox').fill('Теплица 02')
+  await main.getByRole('link', { name: 'Теплица 2', exact: true }).click()
+  await expect(page).toHaveURL(/\/greenhouses\/2/)
+  await expect(main.getByRole('heading', { name: 'Зоны теплицы' })).toBeVisible()
+  await expect(main.getByRole('table')).toContainText('Салат')
+  const floor = main.getByRole('group', { name: 'Зоны на плане' })
+  await expect(floor.getByRole('button', { name: 'C', exact: true })).toContainText('Салат')
+  await floor.getByRole('button', { name: 'D', exact: true }).click()
+  const inspector = main.getByRole('complementary', { name: 'Выбранная зона' })
+  await expect(inspector.getByRole('heading', { name: 'D', exact: true })).toBeVisible()
+  await expect(inspector.getByRole('link', { name: 'Открыть зону для посадки' })).toHaveAttribute('href', /\/zones\/4/)
+  await expect(main.getByRole('navigation', { name: 'Теплицы фермы' }).getByRole('link', { name: 'Теплица 2' })).toHaveAttribute('aria-current', 'page')
+  await main.getByRole('button', { name: 'Добавить зону' }).click()
+  await expect(page.getByRole('dialog').getByLabel('Теплица')).toHaveValue('2')
+  await page.getByRole('dialog').getByRole('button', { name: 'Отмена' }).click()
+  await page.goBack()
+  await expect(main.getByRole('searchbox')).toHaveValue('Теплица 02')
+  await main.getByRole('searchbox').fill('')
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Сохранить', exact: true })
+  await main.getByRole('button', { name: 'Добавить зону' }).click()
+  await dialog.getByLabel('Название').fill('Зона приёмки')
+  await dialog.getByLabel('Площадь, м²').fill('25')
+  await save.click()
+  await expect(main.getByRole('link', { name: 'Зона приёмки', exact: true })).toBeVisible()
+
+  await main.getByRole('button', { name: 'Изменить Зона приёмки' }).click()
+  await dialog.getByLabel('Название').fill('Зона после правки')
+  await save.click()
+  await expect(main.getByRole('link', { name: 'Зона после правки', exact: true })).toBeVisible()
+  await main.getByRole('button', { name: 'Удалить Зона после правки' }).click()
+  await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(main.getByRole('link', { name: 'Зона после правки', exact: true })).toHaveCount(0)
+
+  await main.getByRole('button', { name: 'Удалить A', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('историю')
+  await dialog.getByRole('button', { name: 'Отмена' }).click()
+  await expect(main.getByRole('link', { name: 'A', exact: true })).toBeVisible()
+
+  await main.getByRole('button', { name: 'Культуры', exact: true }).click()
+  await main.getByRole('button', { name: 'Добавить культуру' }).click()
+  await dialog.getByLabel('Название').fill('Редис приёмки')
+  for (const [label, value] of [
+    ['Дней до готовности', '20'], ['Урожайность, кг/м²', '3'],
+    ['Влажность · минимум, %', '45'], ['Влажность · цель, %', '60'], ['Влажность · максимум, %', '75'],
+    ['Температура · минимум, °C', '15'], ['Температура · цель, °C', '20'], ['Температура · максимум, °C', '25'],
+  ]) {
+    await dialog.getByLabel(label, { exact: true }).fill(value)
+  }
+  await save.click()
+  await expect(main.getByRole('rowheader', { name: 'Редис приёмки' })).toBeVisible()
+  await main.getByRole('button', { name: 'Изменить Редис приёмки' }).click()
+  await dialog.getByLabel('Дней до готовности').fill('24')
+  await save.click()
+  await expect(main.getByRole('row', { name: /Редис приёмки/ })).toContainText('24')
+  await main.getByRole('button', { name: 'Удалить Редис приёмки' }).click()
+  await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(main.getByRole('rowheader', { name: 'Редис приёмки' })).toHaveCount(0)
+
+  await main.getByRole('button', { name: 'Теплицы и зоны' }).click()
+  await main.getByRole('link', { name: 'D', exact: true }).click()
+  await expect(main.getByRole('heading', { name: 'Новая посадка' })).toBeVisible()
+  await main.getByLabel('Культура').selectOption({ label: 'Томаты' })
+  await main.getByLabel('Количество растений').fill('11')
+  await main.getByRole('button', { name: 'Создать посадку' }).click()
+  await expect(main.getByRole('heading', { name: 'Томаты' })).toBeVisible()
+  await main.getByRole('button', { name: 'Изменить количество' }).click()
+  await dialog.getByLabel('Количество растений').fill('14')
+  await save.click()
+  await expect(main.locator('.plant-summary')).toContainText('14')
+
+  async function fillHarvest(total: string, waste: string) {
+    await main.getByRole('button', { name: 'Добавить сбор' }).click()
+    await dialog.getByLabel('Общая масса, кг').fill(total)
+    await dialog.getByLabel('Брак, кг').fill(waste)
+  }
+
+  await fillHarvest('12', '13')
+  const invalidHarvest = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/harvests'),
+  )
+  await save.click()
+  expect((await invalidHarvest).status()).toBe(422)
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(dialog.getByLabel('Брак, кг')).toHaveValue('13')
+
+  await dialog.getByLabel('Брак, кг').fill('2')
+  await save.click()
+  await expect(dialog).toBeHidden()
+  await fillHarvest('4', '1')
+  await save.click()
+  await expect(main.getByText('13 / 120 кг')).toBeVisible()
+
+  await main.getByRole('button', { name: 'Завершить посадку' }).click()
+  await dialog.getByRole('button', { name: 'Завершить', exact: true }).click()
+  await expect(main.getByRole('button', { name: 'Создать посадку' })).toBeVisible()
+  await main.getByText('Завершённые посадки (1)').click()
+  await expect(main.getByText('13 / 120 кг')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Добавить сбор' })).toHaveCount(0)
 })

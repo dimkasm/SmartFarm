@@ -6,7 +6,7 @@ export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Операцию не удалось выполнить.'
 }
 
-export function useResource<T>(path: string | null, interval?: number) {
+export function useResource<T>(path: string | null, interval?: number, fetchResource = request<T>) {
   const [snapshot, setSnapshot] = useState<{ path: string; data?: T; error?: string }>()
   const [revision, setRevision] = useState(0)
   const refresh = useCallback(() => setRevision((value) => value + 1), [])
@@ -24,7 +24,7 @@ export function useResource<T>(path: string | null, interval?: number) {
 
     async function load() {
       try {
-        const data = await request<T>(activePath, { signal: controller.signal })
+        const data = await fetchResource(activePath, { signal: controller.signal })
         if (!controller.signal.aborted) setSnapshot({ path: activePath, data })
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -44,7 +44,7 @@ export function useResource<T>(path: string | null, interval?: number) {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [path, interval, revision])
+  }, [path, interval, revision, fetchResource])
 
   const current = snapshot?.path === path ? snapshot : undefined
   return { data: current?.data, error: current?.error, loading: path !== null && !current, refresh, update }
