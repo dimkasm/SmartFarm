@@ -18,6 +18,17 @@ def conflict(code, message):
     return ApiError(409, code, message)
 
 
+def db_unavailable():
+    return ApiError(503, "DB_UNAVAILABLE", "База данных недоступна.")
+
+
+def error_responses(*statuses):
+    """Describe the same error envelope in Swagger as in respond()."""
+    from app.responses import ErrorResponse
+
+    return {status: {"model": ErrorResponse} for status in statuses}
+
+
 def missing():
     return ApiError(404, "NOT_FOUND", "Запись не найдена.")
 
@@ -49,7 +60,7 @@ async def http_error_handler(_request, exc):
 
 async def database_error_handler(_request, exc):
     if isinstance(exc, psycopg.OperationalError):
-        return respond(ApiError(503, "DB_UNAVAILABLE", "База данных недоступна."))
+        return respond(db_unavailable())
     if exc.sqlstate == "23503":
         return respond(conflict("HISTORY_EXISTS", "Запись используется в истории фермы."))
     if exc.sqlstate == "23505":

@@ -1,22 +1,29 @@
 services:
   db:
     image: postgres:16-alpine
+    env_file:
+      - path: .env.postgres
+        format: raw
     environment:
       POSTGRES_DB: smartfarm
       POSTGRES_USER: smartfarm
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
     networks: [database]
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "smartfarm", "-d", "smartfarm"]
+      # The temporary server used by initdb only listens on a Unix socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "smartfarm", "-d", "smartfarm"]
       interval: 2s
       timeout: 2s
       retries: 20
   backend:
     build: .
-    image: smartfarm-local:dev
+    image: &app_image "${COMPOSE_PROJECT_NAME:-smartfarm}-backend:dev"
+    pull_policy: build
     env_file:
+      - path: .env.postgres
+        format: raw
       - path: .env.operator
         format: raw
     environment:
@@ -33,15 +40,24 @@ services:
       timeout: 3s
       retries: 20
   worker:
-    image: smartfarm-local:dev
+    image: *app_image
     pull_policy: never
     networks: [database]
     command: ["python", "-m", "simulation.worker"]
+    env_file:
+      - path: .env.postgres
+        format: raw
     environment:
       DATABASE_URL: postgresql://smartfarm@db/smartfarm
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker_health"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
     restart: on-failure
 volumes:
   pgdata:

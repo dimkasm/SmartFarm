@@ -2,11 +2,13 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
+from psycopg.errors import ForeignKeyViolation
 
-from app.api.monitoring import RESOURCES
-from app.db import connect, items, lock_state
-from app.errors import conflict, missing
-from app.schemas import Input, Limit, Offset, Period, Refill, ResourceKind, RouteId, ZoneFilter
+from app import responses as dto
+from app.api.monitoring import resource_state
+from app.db import connect, items, lock_state, require_state
+from app.errors import conflict, db_unavailable, error_responses, missing
+from app.schemas import Input, Limit, Offset, Period, RefillRequest, ResourceKind, RouteId, ZoneFilter
 
 router = APIRouter()
 REPORTS = Path(__file__).resolve().parents[2] / "sql/reports"
@@ -28,13 +30,13 @@ ALERT_FILTER = """
 AlertZone = Annotated[int, Query(gt=0, le=2**63 - 1)] | Literal["farm"] | None
 
 
-@router.get("/resources")
+@router.get("/resources", response_model=dto.Resources)
 def resources():
     with connect() as db:
-        return db.execute(RESOURCES).fetchone()
+        return resource_state(db)
 
 
-@router.get("/resources/movements")
+@router.get("/resources/movements", response_model=dto.Movements)
 def movements(period: Period, kind: ResourceKind | None = None, limit: Limit = 100, offset: Offset = 0):
     params = {"start": period[0], "end": period[1], "kind": kind, "limit": limit, "offset": offset}
     with connect(snapshot=True) as db:
@@ -47,21 +49,28 @@ def movements(period: Period, kind: ResourceKind | None = None, limit: Limit = 1
         return {"items": rows, "total": total}
 
 
-@router.post("/resources/water/refill")
-def refill(body: Refill):
+@router.post("/resources/water/refill", response_model=dto.Refill, responses=error_responses(409))
+def refill(body: RefillRequest):
     with connect() as db:
         state = lock_state(db)
         key = str(body.operation_key)
-        db.execute("CALL refill_water(%s, %s, %s, %s)",
-                   (state["farm_id"], body.quantity_l, key, state["simulated_at"]))
-        return db.execute("""
+        try:
+            db.execute("CALL refill_water(%s, %s, %s, %s)",
+                       (state["farm_id"], body.quantity_l, key, state["simulated_at"]))
+        except ForeignKeyViolation:
+            # Missing farm or balance is a setup failure, not a history conflict.
+            raise db_unavailable() from None
+        result = db.execute("""
             SELECT b.water_l, m.id AS movement_id, m.quantity AS quantity_l
             FROM resource_movements m JOIN resource_balances b ON b.farm_id = m.farm_id
             WHERE m.operation_key = %s
             """, (key,)).fetchone()
+        if result is None:  # A retry skips the insert trigger that checks the balance.
+            raise db_unavailable()
+        return result
 
 
-@router.get("/alerts")
+@router.get("/alerts", response_model=dto.Alerts)
 def alerts(active_only: bool = True, limit: Limit = 100, offset: Offset = 0,
            zone_id: AlertZone = None, severity: Literal["WARNING", "CRITICAL"] | None = None):
     params = {"active": active_only, "limit": limit, "offset": offset,
@@ -76,7 +85,7 @@ def alerts(active_only: bool = True, limit: Limit = 100, offset: Offset = 0,
         return {"items": rows, "total": total}
 
 
-@router.post("/alerts/{id}/ack")
+@router.post("/alerts/{id}/ack", response_model=dto.Alert, responses=error_responses(404, 409))
 def acknowledge(id: RouteId, body: Input):
     with connect() as db:
         state = lock_state(db)
@@ -92,16 +101,18 @@ def acknowledge(id: RouteId, body: Input):
             """, (state["simulated_at"], id)).fetchone()
 
 
-@router.get("/reports/zones")
+@router.get("/reports/zones", response_model=dto.ZoneReportPage)
 def zone_report(period: Period, zone_id: ZoneFilter = None):
     with connect(snapshot=True) as db:
+        # Without the model clock the SQL runtime join would silently return zero.
+        require_state(db)
         rows = db.execute(ZONE_REPORT, {"start": period[0], "end": period[1], "zone_id": zone_id}).fetchall()
     *zones, totals = rows
     del totals["zone_id"], totals["zone_name"]
     return {"from": period[0], "to": period[1], "items": zones, "totals": totals}
 
 
-@router.get("/reports/plantings")
+@router.get("/reports/plantings", response_model=dto.PlantingReports)
 def planting_report(period: Period, zone_id: ZoneFilter = None):
     with connect(snapshot=True) as db:
         return items(db.execute(

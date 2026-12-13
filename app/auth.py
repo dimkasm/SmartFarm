@@ -18,7 +18,7 @@ ISSUER = "smartfarm"
 AUDIENCE = "smartfarm-api"
 SUBJECT = "operator"
 TOKEN_TYPE = "at+jwt"
-bearer = HTTPBearer(auto_error=False)
+bearer = HTTPBearer(auto_error=False, bearerFormat="JWT")
 
 
 class OperatorAuth:
@@ -36,7 +36,7 @@ class OperatorAuth:
             if len(self.attempts) >= 5:
                 retry_after = ceil(60 - (now - self.attempts[0]))
                 raise ApiError(429, "TOO_MANY_ATTEMPTS", "Слишком много попыток входа.",
-                               {"Retry-After": str(retry_after), "Cache-Control": "no-store"})
+                               {"Retry-After": str(retry_after)})
             self.attempts.append(now)
 
         try:
@@ -45,8 +45,7 @@ class OperatorAuth:
             password_ok = False
         username_ok = compare_digest(username.encode(), self.settings.username.encode())
         if not (username_ok and password_ok):
-            raise ApiError(401, "INVALID_CREDENTIALS", "Неверное имя пользователя или пароль.",
-                           {"Cache-Control": "no-store"})
+            raise ApiError(401, "INVALID_CREDENTIALS", "Неверное имя пользователя или пароль.")
         issued = int(datetime.now(timezone.utc).timestamp())
         return jwt.encode(
             {"iss": ISSUER, "aud": AUDIENCE, "sub": SUBJECT, "iat": issued, "exp": issued + TOKEN_TTL},
@@ -74,7 +73,7 @@ class OperatorAuth:
 def require_operator(request: Request, credentials: HTTPAuthorizationCredentials | None = Security(bearer)):
     if getattr(request.state, "operator_authenticated", False):
         return
-    if credentials is None or not request.app.state.auth.accepts(credentials.credentials):
-        raise ApiError(401, "UNAUTHORIZED", "Войдите, чтобы продолжить.",
-                       {"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
+    if (credentials is None or len(request.headers.getlist("authorization")) != 1
+            or not request.app.state.auth.accepts(credentials.credentials)):
+        raise ApiError(401, "UNAUTHORIZED", "Войдите, чтобы продолжить.", {"WWW-Authenticate": "Bearer"})
     request.state.operator_authenticated = True

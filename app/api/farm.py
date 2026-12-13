@@ -1,15 +1,19 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Response
 from psycopg import sql
 
+from app import responses as dto
 from app.api.monitoring import ZONE_FIELDS
 from app.db import connect, items, lock_state
-from app.errors import conflict, invalid, missing
+from app.errors import conflict, db_unavailable, error_responses, invalid, missing
 from app.schemas import CropData, CropUpdate, RouteId, ZoneCreate, ZoneUpdate
 
 router = APIRouter()
 HISTORY = """
     SELECT EXISTS (SELECT FROM plantings WHERE zone_id = %(id)s)
         OR EXISTS (SELECT FROM alerts WHERE zone_id = %(id)s)
+        OR EXISTS (SELECT FROM equipment_runs r JOIN equipment e ON e.id = r.equipment_id WHERE e.zone_id = %(id)s)
         OR EXISTS (SELECT FROM sensor_readings r JOIN sensors s ON s.id = r.sensor_id WHERE s.zone_id = %(id)s)
         AS exists
     """
@@ -31,21 +35,24 @@ def zone_by_id(db, row_id):
     return row
 
 
-@router.get("/farm")
+@router.get("/farm", response_model=dto.Farm)
 def farm():
     with connect(snapshot=True) as db:
-        result = db.execute("SELECT id, name FROM farms").fetchone()
-        houses = db.execute("SELECT id, name FROM greenhouses WHERE farm_id = %s ORDER BY id", (result["id"],))
-        result["greenhouses"] = [
-            {**house, "zones": db.execute(
-                f"SELECT {ZONE_FIELDS} FROM v_zone_overview WHERE greenhouse_id = %s ORDER BY id",
-                (house["id"],),
-            ).fetchall()} for house in houses
-        ]
-        return result
+        result = db.execute("""
+            SELECT f.id, f.name FROM farms f JOIN simulation_state s ON s.farm_id = f.id
+            """).fetchone()
+        if result is None:
+            raise db_unavailable()
+        params = (result["id"],)
+        houses = db.execute("SELECT id, name FROM greenhouses WHERE farm_id = %s ORDER BY id", params)
+        by_id = {h["id"]: {**h, "zones": []} for h in houses}
+        zones = db.execute(f"SELECT {ZONE_FIELDS} FROM v_zone_overview WHERE farm_id = %s ORDER BY id", params)
+        for zone in zones:
+            by_id[zone["greenhouse_id"]]["zones"].append(zone)
+        return {**result, "greenhouses": list(by_id.values())}
 
 
-@router.post("/zones", status_code=201)
+@router.post("/zones", status_code=201, response_model=dto.Zone, responses=error_responses(404, 409))
 def create_zone(body: ZoneCreate):
     with connect() as db:
         state = lock_state(db)
@@ -58,7 +65,7 @@ def create_zone(body: ZoneCreate):
         return zone_by_id(db, row["id"])
 
 
-@router.patch("/zones/{id}")
+@router.patch("/zones/{id}", response_model=dto.Zone, responses=error_responses(404, 409))
 def edit_zone(id: RouteId, body: ZoneUpdate):
     with connect() as db:
         lock_state(db)
@@ -70,7 +77,7 @@ def edit_zone(id: RouteId, body: ZoneUpdate):
         return zone_by_id(db, id)
 
 
-@router.delete("/zones/{id}", status_code=204)
+@router.delete("/zones/{id}", status_code=204, responses=error_responses(404, 409))
 def delete_zone(id: RouteId):
     with connect() as db:
         lock_state(db)
@@ -81,10 +88,25 @@ def delete_zone(id: RouteId):
     return Response(status_code=204)
 
 
-@router.get("/crops")
+@router.get("/crops", response_model=dto.Crops)
 def list_crops():
     with connect() as db:
         return items(db.execute("SELECT * FROM crops ORDER BY id").fetchall())
+
+
+def crop_by_id(db, row_id):
+    crop = db.execute("SELECT * FROM crops WHERE id = %s", (row_id,)).fetchone()
+    if crop is None:
+        raise missing()
+    return crop
+
+
+def maturity_date(simulated_at, growth_days):
+    # A PostgreSQL integer can exceed the range of an ISO datetime in the API.
+    try:
+        return simulated_at + timedelta(days=growth_days)
+    except OverflowError:
+        raise invalid("Срок роста выходит за допустимый диапазон дат.") from None
 
 
 def check_thresholds(fields):
@@ -93,12 +115,13 @@ def check_thresholds(fields):
         raise invalid("Проверьте порядок порогов температуры и влажности.")
 
 
-@router.post("/crops", status_code=201)
+@router.post("/crops", status_code=201, response_model=dto.Crop, responses=error_responses(409))
 def create_crop(body: CropData):
     fields = body.model_dump()
     check_thresholds(fields)
     with connect() as db:
-        lock_state(db)
+        state = lock_state(db)
+        maturity_date(state["simulated_at"], body.growth_days)
         return db.execute("""
             INSERT INTO crops (name, growth_days, yield_kg_m2, moisture_min, moisture_target, moisture_max,
                                temp_min, temp_target, temp_max)
@@ -107,19 +130,19 @@ def create_crop(body: CropData):
             """, fields).fetchone()
 
 
-@router.patch("/crops/{id}")
+@router.patch("/crops/{id}", response_model=dto.Crop, responses=error_responses(404, 409))
 def edit_crop(id: RouteId, body: CropUpdate):
     with connect() as db:
-        lock_state(db)
-        crop = db.execute("SELECT * FROM crops WHERE id = %s", (id,)).fetchone()
-        if crop is None:
-            raise missing()
+        state = lock_state(db)
+        crop = crop_by_id(db, id)
+        if body.growth_days is not None:
+            maturity_date(state["simulated_at"], body.growth_days)
         fields = body.model_dump(exclude_unset=True)
         check_thresholds({**crop, **fields})
         return update_fields(db, "crops", id, fields)
 
 
-@router.delete("/crops/{id}", status_code=204)
+@router.delete("/crops/{id}", status_code=204, responses=error_responses(404, 409))
 def delete_crop(id: RouteId):
     with connect() as db:
         lock_state(db)

@@ -1,14 +1,20 @@
+import os
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from time import monotonic, sleep
 from uuid import uuid4
 
 import psycopg
 import pytest
 
 from app.db import connect
-from scripts.migrate import migrate
+from app.worker_health import worker_ready
+from scripts.migrate import ROOT, migrate
 from scripts.seed import seed
 from simulation import tick as worker
+from simulation.worker import WORKER_LOCK
 
 START = "2026-01-01T08:00:00Z"
 PERIOD = {"from": START, "to": "2026-01-01T12:00:00Z"}
@@ -292,3 +298,80 @@ def test_reading_limit_is_explicit(api):
 def test_database_constraints(database, statement, error):
     with pytest.raises(error), connect() as db:
         db.execute(statement)
+
+
+def deployment_state():
+    with connect(snapshot=True) as db:
+        return db.execute("""
+            SELECT tick_no, simulated_at, pending_step, water_l,
+                   (SELECT count(*) FROM sensor_readings) AS readings,
+                   (SELECT count(*) FROM resource_movements) AS movements,
+                   (SELECT array_agg(name ORDER BY name) FROM schema_migrations) AS migrations
+            FROM simulation_state JOIN resource_balances USING (farm_id)
+            """).fetchone()
+
+
+def test_concurrent_restarts_preserve_progress(api):
+    step(api)
+    before = deployment_state()
+    assert before["migrations"] == sorted(file.name for file in (ROOT / "sql/migrations").glob("*.sql"))
+    assert (before["tick_no"], before["water_l"], before["readings"], before["movements"]) == (1, 175, 16, 4)
+
+    def restart():
+        migrate()
+        seed()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        starts = [pool.submit(restart) for _ in range(2)]
+        for start in starts:
+            start.result(timeout=20)
+    assert deployment_state() == before
+
+
+def test_readiness_rejects_stale_or_previous_session(database):
+    with connect() as db:
+        db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp()")
+    assert not worker_ready()
+    with connect() as db:
+        db.execute("SELECT pg_advisory_lock(%s)", (WORKER_LOCK,))
+        assert not worker_ready()  # The recent heartbeat predates this lock owner's session.
+        db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp() - interval '12 seconds'")
+        db.commit()
+        assert not worker_ready()
+        db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp()")
+        db.commit()
+        assert worker_ready()
+    assert not worker_ready()  # The connection closed more recently than the 10 s threshold.
+
+
+def test_worker_restart_consumes_pending_step_once(api):
+    # This is the real worker loop with its own PostgreSQL connection. Poll for
+    # a condition, rather than assuming a fixed amount of time is enough.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SMARTFARM_")}
+
+    def run_until_ready():
+        process = subprocess.Popen([sys.executable, "-m", "simulation.worker"], env=env, cwd=ROOT)
+        try:
+            deadline = monotonic() + 10
+            while not worker_ready():
+                assert process.poll() is None, "Worker exited before its first heartbeat"
+                assert monotonic() < deadline, "Worker never reported a fresh heartbeat"
+                sleep(0.1)
+            assert call(api, "GET", "/simulation")["worker_alive"]
+            return deployment_state()
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                pytest.fail("Worker ignored termination")
+
+    assert call(api, "POST", "/simulation/step", 202, json={})["pending_step"]
+    assert deployment_state()["tick_no"] == 0
+    after = run_until_ready()
+    assert not after["pending_step"]
+    assert (after["tick_no"], after["water_l"], after["readings"], after["movements"]) == (1, 175, 16, 4)
+    assert not worker_ready()
+    assert run_until_ready() == after

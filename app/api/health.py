@@ -1,14 +1,14 @@
 from fastapi import APIRouter
 
-from app.db import connect
-from app.errors import ApiError
+from app import responses as dto
+from app.db import connect, require_state
+from app.errors import error_responses
 
 router = APIRouter()
 
 
-@router.get("/health")
+@router.get("/health", response_model=dto.Health, responses=error_responses(500, 503))
 def health():
     with connect() as db:
-        if not db.execute("SELECT 1 FROM simulation_state").fetchone():
-            raise ApiError(503, "DB_UNAVAILABLE", "База данных ещё не готова.")
+        require_state(db)
     return {"status": "ok", "db": True}

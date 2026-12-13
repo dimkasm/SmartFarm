@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
+from app.errors import db_unavailable
 from app.settings import database_url
 
 
@@ -19,8 +20,21 @@ def connect(*, snapshot=False):
         yield db
 
 
+def require_state(db, *, lock=False):
+    query = "SELECT * FROM simulation_state FOR UPDATE" if lock else "SELECT 1 FROM simulation_state"
+    try:
+        state = db.execute(query).fetchone()
+    except psycopg.errors.UndefinedTable:
+        # The database may be reachable before migrations and seed are complete.
+        raise db_unavailable() from None
+    if state is None:
+        # Without the singleton row SELECT FOR UPDATE holds no lock.
+        raise db_unavailable()
+    return state
+
+
 def lock_state(db):
-    return db.execute("SELECT * FROM simulation_state FOR UPDATE").fetchone()
+    return require_state(db, lock=True)
 
 
 def items(rows):

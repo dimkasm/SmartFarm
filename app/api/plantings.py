@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
-from app.api.farm import zone_by_id
+from app import responses as dto
+from app.api.farm import crop_by_id, maturity_date, zone_by_id
 from app.api.monitoring import PLANTING
 from app.db import connect, items, lock_state
-from app.errors import conflict, missing
+from app.errors import conflict, error_responses, missing
 from app.schemas import HarvestCreate, Input, PlantingCreate, PlantingStatus, PlantingUpdate, RouteId, ZoneFilter
 
 router = APIRouter()
@@ -19,7 +20,7 @@ def find_planting(db, planting_id, *, active=False):
     return row
 
 
-@router.get("/plantings")
+@router.get("/plantings", response_model=dto.Plantings)
 def list_plantings(zone_id: ZoneFilter = None, status: PlantingStatus | None = None):
     with connect() as db:
         return items(db.execute(f"""
@@ -28,27 +29,31 @@ def list_plantings(zone_id: ZoneFilter = None, status: PlantingStatus | None = N
             """, (zone_id, zone_id, status, status)).fetchall())
 
 
-@router.post("/plantings", status_code=201)
+@router.post("/plantings", status_code=201, response_model=dto.Planting, responses=error_responses(404, 409))
 def plant(body: PlantingCreate):
     with connect() as db:
         state = lock_state(db)
         zone = zone_by_id(db, body.zone_id)
         if zone["active_planting_id"] is not None:
             raise conflict("ZONE_OCCUPIED", "В зоне уже есть активная посадка.")
-        params = {**body.model_dump(), "at": state["simulated_at"], "area": zone["area_m2"]}
+        crop = crop_by_id(db, body.crop_id)
+        at = state["simulated_at"]
+        params = {
+            **crop, **body.model_dump(), "at": at, "area": zone["area_m2"],
+            "expected_at": maturity_date(at, crop["growth_days"]),
+        }
         new = db.execute("""
             INSERT INTO plantings (zone_id, crop_id, quantity, planted_at, expected_at, expected_kg, area_m2_snapshot,
                                    moisture_min, moisture_target, moisture_max, temp_min, temp_target, temp_max)
-            SELECT %(zone_id)s, id, %(quantity)s, %(at)s, %(at)s + make_interval(days => growth_days),
-                   %(area)s * yield_kg_m2, %(area)s, moisture_min, moisture_target, moisture_max, temp_min, temp_target, temp_max
-            FROM crops WHERE id = %(crop_id)s RETURNING id
+            VALUES (%(zone_id)s, %(crop_id)s, %(quantity)s, %(at)s, %(expected_at)s,
+                    %(area)s * %(yield_kg_m2)s, %(area)s, %(moisture_min)s, %(moisture_target)s, %(moisture_max)s,
+                    %(temp_min)s, %(temp_target)s, %(temp_max)s)
+            RETURNING *
             """, params).fetchone()
-        if new is None:
-            raise missing()
-        return find_planting(db, new["id"])
+        return {**new, "crop_name": crop["name"]}
 
 
-@router.patch("/plantings/{id}")
+@router.patch("/plantings/{id}", response_model=dto.Planting, responses=error_responses(404, 409))
 def change_quantity(id: RouteId, body: PlantingUpdate):
     with connect() as db:
         lock_state(db)
@@ -57,7 +62,7 @@ def change_quantity(id: RouteId, body: PlantingUpdate):
         return find_planting(db, id)
 
 
-@router.post("/plantings/{id}/finish")
+@router.post("/plantings/{id}/finish", response_model=dto.Planting, responses=error_responses(404, 409))
 def finish(id: RouteId, body: Input):
     with connect() as db:
         state = lock_state(db)
@@ -66,7 +71,7 @@ def finish(id: RouteId, body: Input):
         return find_planting(db, id)
 
 
-@router.get("/plantings/{id}/harvests")
+@router.get("/plantings/{id}/harvests", response_model=dto.Harvests, responses=error_responses(404))
 def list_harvests(id: RouteId):
     with connect(snapshot=True) as db:
         find_planting(db, id)
@@ -76,7 +81,9 @@ def list_harvests(id: RouteId):
         ).fetchall())
 
 
-@router.post("/plantings/{id}/harvests", status_code=201)
+@router.post(
+    "/plantings/{id}/harvests", status_code=201, response_model=dto.Harvest, responses=error_responses(404, 409),
+)
 def harvest(id: RouteId, body: HarvestCreate):
     with connect() as db:
         state = lock_state(db)
