@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: smartfarm
+      POSTGRES_USER: smartfarm
+      POSTGRES_HOST_AUTH_METHOD: trust
+    networks: [database]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "smartfarm", "-d", "smartfarm"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  backend:
+    build: .
+    image: smartfarm-local:dev
+    env_file:
+      - path: .env.operator
+        format: raw
+    environment:
+      DATABASE_URL: postgresql://smartfarm@db/smartfarm
+    networks: [default, database]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  worker:
+    image: smartfarm-local:dev
+    pull_policy: never
+    networks: [database]
+    command: ["python", "-m", "simulation.worker"]
+    environment:
+      DATABASE_URL: postgresql://smartfarm@db/smartfarm
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: on-failure
+volumes:
+  pgdata:
+
+networks:
+  database:
+    internal: true
