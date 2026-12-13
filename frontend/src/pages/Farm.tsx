@@ -14,37 +14,48 @@ export function FarmPage({ refreshOverview }: { refreshOverview: () => void }) {
   const farm = useResource<Farm>('/farm')
   const cropList = useResource<Items<Crop>>('/crops')
   const [tab, setTab] = useState<'zones' | 'crops'>('zones')
+  const [search, setSearch] = useState('')
+  const [occupancy, setOccupancy] = useState('')
   const [edit, setEdit] = useState<Edit>()
   const [removal, setRemoval] = useState<Removal>()
 
+  const matches = (name: string) => name.toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru'))
+  const crops = cropList.data?.items.filter((crop) => matches(crop.name)) ?? []
   function refresh() { farm.refresh(); cropList.refresh(); refreshOverview() }
 
   return <>
-    <PageTitle title="Ферма" description="Управление теплицами, зонами и справочником культур.">
+    <PageTitle title="Ферма">
       <button className="button primary" disabled={tab === 'zones' && !farm.data?.greenhouses.length} onClick={() => setEdit({ kind: tab === 'zones' ? 'zone' : 'crop' })}><Plus size={18} />{tab === 'zones' ? 'Добавить зону' : 'Добавить культуру'}</button>
     </PageTitle>
-    <div className="tabs" aria-label="Раздел фермы"><button aria-pressed={tab === 'zones'} onClick={() => setTab('zones')}>Теплицы и зоны</button><button aria-pressed={tab === 'crops'} onClick={() => setTab('crops')}>Культуры</button></div>
+    <div className="filter-bar">
+      <div className="segments" role="group" aria-label="Раздел фермы"><button aria-pressed={tab === 'zones'} onClick={() => { setTab('zones'); setSearch('') }}>Теплицы и зоны</button><button aria-pressed={tab === 'crops'} onClick={() => { setTab('crops'); setSearch('') }}>Культуры</button></div>
+      <Field label={tab === 'zones' ? 'Поиск зоны' : 'Поиск культуры'}><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Название" /></Field>
+      {tab === 'zones' && <Field label="Посадка"><select value={occupancy} onChange={(event) => setOccupancy(event.target.value)}><option value="">Все зоны</option><option value="active">С посадкой</option><option value="free">Свободные</option></select></Field>}
+    </div>
     {tab === 'zones' ? <>
       <Notice message={farm.error} retry={farm.refresh} />
       {farm.loading && <Loading />}
-      <div className="stack">{farm.data?.greenhouses.map((greenhouse) => <Panel key={greenhouse.id} title={greenhouse.name} subtitle={`${greenhouse.zones.length} зон · ${number(greenhouse.zones.reduce((total, zone) => total + zone.area_m2, 0))} м²`}>
-        {greenhouse.zones.length ? <div className="table-scroll"><table><thead><tr><th>Зона</th><th>Площадь</th><th>Посадка</th><th>Действия</th></tr></thead><tbody>
-          {greenhouse.zones.map((zone) => <tr key={zone.id}><th scope="row"><Link className="inline-link" href={`/zones/${zone.id}`}>{zone.name}<ArrowUpRight size={14} /></Link></th><td>{number(zone.area_m2)} м²</td><td><Badge tone={zone.active_planting_id ? 'good' : 'default'}>{zone.active_planting_id ? 'Активна' : 'Свободна'}</Badge></td><td><div className="row">
+      <div className="stack">{farm.data?.greenhouses.map((greenhouse) => {
+        const zones = greenhouse.zones.filter((zone) => matches(zone.name) && (!occupancy || Boolean(zone.active_planting_id) === (occupancy === 'active')))
+        return <Panel key={greenhouse.id} title={greenhouse.name} subtitle={`${greenhouse.zones.length} зон · ${number(greenhouse.zones.reduce((total, zone) => total + zone.area_m2, 0))} м²`}>
+        {zones.length ? <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Зона</th><th>Площадь</th><th>Посадка</th><th>Действия</th></tr></thead><tbody>
+          {zones.map((zone) => <tr key={zone.id}><th scope="row"><Link className="inline-link" href={`/zones/${zone.id}`}>{zone.name}<ArrowUpRight size={14} /></Link></th><td>{number(zone.area_m2)} м²</td><td><Badge tone={zone.active_planting_id ? 'good' : 'default'}>{zone.active_planting_id ? 'Активна' : 'Свободна'}</Badge></td><td><div className="row">
             <button className="icon-button" aria-label={`Изменить ${zone.name}`} onClick={() => setEdit({ kind: 'zone', zone })}><Pencil size={16} /></button>
             <button className="icon-button danger-icon" aria-label={`Удалить ${zone.name}`} onClick={() => setRemoval({ path: `/zones/${zone.id}`, name: zone.name })}><Trash2 size={16} /></button>
           </div></td></tr>)}
-        </tbody></table></div> : <Empty title="В теплице пока нет зон" />}
-      </Panel>)}</div>
+        </tbody></table></div> : <Empty title={greenhouse.zones.length ? 'По фильтру зон нет' : 'В теплице пока нет зон'} />}
+      </Panel>
+      })}</div>
     </> : <>
       <Notice message={cropList.error} retry={cropList.refresh} />
       {cropList.loading && <Loading />}
       {cropList.data && <Panel title="Культуры" subtitle="Пороги переносятся в посадку при её создании.">
-        {cropList.data.items.length ? <div className="table-scroll"><table><thead><tr><th>Культура</th><th>Влажность, %</th><th>Температура, °C</th><th>Срок, дней</th><th>План, кг/м²</th><th>Действия</th></tr></thead><tbody>
-          {cropList.data.items.map((crop) => <tr key={crop.id}><th scope="row">{crop.name}</th><td>{[crop.moisture_min, crop.moisture_target, crop.moisture_max].map((x) => number(x)).join(' / ')}</td><td>{[crop.temp_min, crop.temp_target, crop.temp_max].map((x) => number(x)).join(' / ')}</td><td>{crop.growth_days}</td><td>{number(crop.yield_kg_m2)}</td><td><div className="row">
+        {crops.length ? <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Культура</th><th>Влажность, %</th><th>Температура, °C</th><th>Срок, дней</th><th>План, кг/м²</th><th>Действия</th></tr></thead><tbody>
+          {crops.map((crop) => <tr key={crop.id}><th scope="row">{crop.name}</th><td>{[crop.moisture_min, crop.moisture_target, crop.moisture_max].map((x) => number(x)).join(' / ')}</td><td>{[crop.temp_min, crop.temp_target, crop.temp_max].map((x) => number(x)).join(' / ')}</td><td>{crop.growth_days}</td><td>{number(crop.yield_kg_m2)}</td><td><div className="row">
             <button className="icon-button" aria-label={`Изменить ${crop.name}`} onClick={() => setEdit({ kind: 'crop', crop })}><Pencil size={16} /></button>
             <button className="icon-button danger-icon" aria-label={`Удалить ${crop.name}`} onClick={() => setRemoval({ path: `/crops/${crop.id}`, name: crop.name })}><Trash2 size={16} /></button>
           </div></td></tr>)}
-        </tbody></table></div> : <Empty title="Культуры ещё не добавлены" />}
+        </tbody></table></div> : <Empty title={search ? 'Культуры с таким названием не найдены' : 'Культуры ещё не добавлены'} />}
       </Panel>}
     </>}
     {edit && <EditDialog edit={edit} greenhouses={farm.data?.greenhouses ?? []} close={() => setEdit(undefined)} refresh={refresh} />}

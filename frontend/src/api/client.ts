@@ -1,6 +1,6 @@
 import { endSession, expireSessionIfNeeded, getSession } from './session'
 
-export const isDemo = import.meta.env.DEV && import.meta.env.VITE_DATA_SOURCE !== 'api'
+export const isDemo = import.meta.env.DEV && import.meta.env.VITE_DATA_SOURCE === 'demo'
 
 export class ApiError extends Error {
   readonly status: number

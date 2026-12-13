@@ -90,8 +90,8 @@ export function TimeChart({ readings, low, high, target, unit, tone }: {
   const observed = readings.map((reading) => reading.value)
   return <>
     <canvas className="chart" ref={ref} role="img"
-      aria-label={`История от ${time(first.measured_at)} до ${time(last.measured_at)} UTC. Диапазон от ${number(Math.min(...observed))} до ${number(Math.max(...observed))}${unit}.`} />
-    <div className="row between chart-axis"><small>{time(first.measured_at)} UTC</small>
-      {first.measured_at !== last.measured_at && <small>{time(last.measured_at)} UTC</small>}</div>
+      aria-label={`История от ${time(first.measured_at)} до ${time(last.measured_at)}. Диапазон от ${number(Math.min(...observed))} до ${number(Math.max(...observed))}${unit}.`} />
+    <div className="row between chart-axis"><small>{time(first.measured_at)}</small>
+      {first.measured_at !== last.measured_at && <small>{time(last.measured_at)}</small>}</div>
   </>
 }

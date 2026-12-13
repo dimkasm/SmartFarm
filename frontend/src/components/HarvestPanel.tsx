@@ -11,6 +11,8 @@ export function HarvestPanel({ planting, refresh }: { planting: Planting; refres
   const harvests = useResource<Items<Harvest>>(`${path}/harvests`)
   const action = useAction()
   const [dialog, setDialog] = useState<'harvest' | 'quantity' | 'finish'>()
+  const [withWaste, setWithWaste] = useState(false)
+  const rows = harvests.data?.items.filter((item) => !withWaste || item.waste_kg > 0) ?? []
   const good = harvests.data?.items.reduce((sum, item) => sum + item.good_kg, 0)
   const isActive = planting.status === 'ACTIVE'
 
@@ -34,9 +36,10 @@ export function HarvestPanel({ planting, refresh }: { planting: Planting; refres
     {isActive && <div className="row"><button className="button primary" onClick={() => open('harvest')}>Добавить сбор</button><button className="button" onClick={() => open('quantity')}>Изменить количество</button><button className="button plain danger-icon" onClick={() => open('finish')}>Завершить посадку</button></div>}
     <Notice message={harvests.error} retry={harvests.refresh} stale={!!harvests.data} />
     {harvests.loading && <Loading />}
-    {harvests.data && (harvests.data.items.length ? <div className="table-scroll harvest-table"><table><thead><tr><th>Дата сбора, UTC</th><th>Всего, кг</th><th>Годная масса, кг</th><th>Брак, кг</th></tr></thead><tbody>
-      {harvests.data.items.map((item) => <tr key={item.id}><td>{timestamp(item.harvested_at)}</td><td>{number(item.total_kg)}</td><td>{number(item.good_kg)}</td><td>{number(item.waste_kg)}</td></tr>)}
-    </tbody></table></div> : <Empty title="Сборов пока нет" />)}
+    {!!harvests.data?.items.length && <label className="check-filter"><input type="checkbox" checked={withWaste} onChange={(event) => setWithWaste(event.target.checked)} />Только сборы с браком</label>}
+    {harvests.data && (rows.length ? <div className="table-scroll harvest-table" tabIndex={0}><table><thead><tr><th>Дата сбора</th><th>Всего, кг</th><th>Годная масса, кг</th><th>Брак, кг</th></tr></thead><tbody>
+      {rows.map((item) => <tr key={item.id}><td>{timestamp(item.harvested_at)}</td><td>{number(item.total_kg)}</td><td>{number(item.good_kg)}</td><td>{number(item.waste_kg)}</td></tr>)}
+    </tbody></table></div> : <Empty title={withWaste ? 'Сборов с браком нет' : 'Сборов пока нет'} />)}
     {dialog && <Dialog title={dialog === 'finish' ? 'Завершить посадку?' : dialog === 'quantity' ? 'Количество растений' : 'Записать сбор'} close={() => setDialog(undefined)}>
       <form className="stack" onSubmit={(event) => void save(event)}>
         {dialog === 'finish' && <p className="muted">Зона освободится. Показания и записи урожая останутся в истории.</p>}

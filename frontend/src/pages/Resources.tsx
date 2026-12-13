@@ -7,7 +7,7 @@ import type { Movement, Page, Resources, ZoneOverview } from '../api/types'
 import { PeriodFilter } from '../components/PeriodFilter'
 import { recentPeriod } from '../period'
 import type { Period } from '../period'
-import { Badge, Empty, Field, Loading, Notice, PageTitle, Pagination, Panel } from '../components/ui'
+import { Empty, Field, Loading, Notice, PageTitle, Pagination, Panel } from '../components/ui'
 import { number, timestamp } from '../format'
 
 type RefillOperation = { quantity: number; key: string }
@@ -66,7 +66,7 @@ export function ResourcesPage({ simulatedAt, zones, refreshOverview }: { simulat
   }
 
   return <>
-    <PageTitle title="Ресурсы" description="Остаток воды, пополнения и расход оборудования." />
+    <PageTitle title="Ресурсы" />
     <Notice message={resources.error} retry={resources.refresh} stale={!!resources.data} />
     <div className="stack">
       <div className="two">
@@ -80,15 +80,19 @@ export function ResourcesPage({ simulatedAt, zones, refreshOverview }: { simulat
         </Panel>
       </div>
       <Panel title="Журнал движений">
-        {period && <PeriodFilter period={period} onApply={(value) => { setSelection(value); setOffset(0) }}>
-          <Field label="Ресурс"><select aria-label="Ресурс" value={kind} onChange={(event) => { setKind(event.target.value); setOffset(0) }}><option value="">Все ресурсы</option><option value="WATER_L">Вода</option><option value="ENERGY_KWH">Энергия</option></select></Field>
-        </PeriodFilter>}
+        <div className="ledger-toolbar">
+          <div className="segments" role="group" aria-label="Ресурс">
+            {[['', 'Все'], ['WATER_L', 'Вода'], ['ENERGY_KWH', 'Энергия']].map(([value, label]) => <button
+              key={value} type="button" aria-pressed={kind === value} onClick={() => { setKind(value); setOffset(0) }}>{label}</button>)}
+          </div>
+          {period && <PeriodFilter period={period} onApply={(value) => { setSelection(value); setOffset(0) }} />}
+        </div>
         <Notice message={journal.error} retry={journal.refresh} stale={!!journal.data} />
         {journal.loading && <Loading />}
         {journal.data && (journal.data.items.length ? <>
-          <div className="table-scroll"><table><thead><tr><th>Время, UTC</th><th>Операция</th><th>Зона</th><th>Объём</th><th>Тариф, ₽</th></tr></thead><tbody>
-            {journal.data.items.map((movement) => <tr key={movement.id}><td>{timestamp(movement.occurred_at)}</td><td><Badge tone={movement.direction === 'REFILL' ? 'good' : 'default'}>{movement.direction === 'REFILL' ? 'Пополнение воды' : movement.kind === 'WATER_L' ? 'Расход воды' : 'Потребление энергии'}</Badge></td>
-              <td>{movement.zone_id === null ? 'Ферма' : zones.find((zone) => zone.id === movement.zone_id)?.name ?? movement.zone_id}</td><td>{movement.direction === 'REFILL' ? '+' : movement.kind === 'WATER_L' ? '−' : ''}{number(movement.quantity, 4)} {movement.kind === 'WATER_L' ? 'л' : 'кВт·ч'}</td><td>{number(movement.unit_price, 4)}</td></tr>)}
+          <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Время</th><th>Операция</th><th>Зона</th><th>Объём</th><th>Тариф, ₽</th></tr></thead><tbody>
+            {journal.data.items.map((movement) => <tr key={movement.id}><td>{timestamp(movement.occurred_at)}</td><td><span className="ledger-operation">{movement.direction === 'REFILL' ? 'Пополнение воды' : movement.kind === 'WATER_L' ? 'Расход воды' : 'Потребление энергии'}</span></td>
+              <td>{movement.zone_id === null ? 'Ферма' : zones.find((zone) => zone.id === movement.zone_id)?.name ?? movement.zone_id}</td><td className={movement.direction === 'REFILL' ? 'ledger-in' : undefined}>{movement.direction === 'REFILL' ? '+' : movement.kind === 'WATER_L' ? '−' : ''}{number(movement.quantity, 4)} {movement.kind === 'WATER_L' ? 'л' : 'кВт·ч'}</td><td>{number(movement.unit_price, 4)}</td></tr>)}
           </tbody></table></div>
           <Pagination offset={offset} limit={limit} total={journal.data.total} onChange={setOffset} />
         </> : <Empty title="Движений за этот период нет" detail="Выберите другой диапазон или тип ресурса." />)}

@@ -1,9 +1,9 @@
-import { Activity, Bell, ChartNoAxesCombined, Droplets, LayoutGrid, LogOut, Sprout, Warehouse } from 'lucide-react'
+import { Bell, ChartNoAxesCombined, ChevronRight, Droplets, LayoutGrid, LogOut, Sprout, Warehouse } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { dashboardPath, isDemo } from './api/client'
+import { dashboardPath } from './api/client'
 import { endSession, expireSessionIfNeeded, getSession, startSession, subscribeSession } from './api/session'
 import { useResource } from './api/hooks'
-import type { DashboardData } from './api/types'
+import type { DashboardData, ZoneOverview } from './api/types'
 import { Alerts } from './pages/Alerts'
 import { Dashboard } from './pages/Dashboard'
 import { Login } from './pages/Login'
@@ -11,8 +11,8 @@ import { FarmPage } from './pages/Farm'
 import { Reports } from './pages/Reports'
 import { ResourcesPage } from './pages/Resources'
 import { ZonePage } from './pages/Zone'
-import { Badge, Empty, Link, Notice, PageTitle } from './components/ui'
-import { date, time } from './format'
+import { Empty, Link, Notice, PageTitle } from './components/ui'
+import { number } from './format'
 import { navigate } from './navigation'
 
 const navigation = [
@@ -95,18 +95,39 @@ function Workspace({ path }: { path: string }) {
           <Icon size={19} aria-hidden="true" /><span>{label}</span>{href === '/alerts' && !!active && <small>{active}</small>}
         </Link>)}
       </nav>
+      <ZoneShortcuts zones={dashboard.data?.zones ?? []} current={path} stale={!!dashboard.error} />
+      <button className="sign-out" onClick={() => endSession('logout')} aria-label="Выйти"><LogOut size={17} aria-hidden="true" /><span>Выйти</span></button>
     </aside>
     <div className="workspace">
-      <div className="topbar"><span className="top-title"><Warehouse size={16} />Учебная ферма</span><div className="row top-status">
-        {isDemo && <Badge>Деморежим</Badge>}
-        {sim && dashboard.error && <Badge tone="warn">Модельное время устарело</Badge>}
-        {sim && <span className="model-clock"><Activity size={15} />{date(sim.simulated_at)} <b>{time(sim.simulated_at)} UTC</b></span>}
-        <button className="button plain compact sign-out" onClick={() => endSession('logout')}><LogOut size={16} aria-hidden="true" />Выйти</button>
-      </div></div>
       <main id="main-content" tabIndex={-1} className="main">
         {path !== '/' && !sim && <Notice message={dashboard.error} retry={dashboard.refresh} />}
         {page}
       </main>
     </div>
   </div>
+}
+
+function ZoneShortcuts({ zones, current, stale }: { zones: ZoneOverview[]; current: string; stale: boolean }) {
+  if (!zones.length) return null
+  const houses = new Map<number, ZoneOverview[]>()
+  for (const zone of zones) {
+    const group = houses.get(zone.greenhouse_id) ?? []
+    group.push(zone)
+    houses.set(zone.greenhouse_id, group)
+  }
+  return <section className="side-zones" aria-label="Быстрый доступ к зонам">
+    <Link href="/farm" className="side-zones-title">Теплицы <ChevronRight size={14} aria-hidden="true" /></Link>
+    {stale && <small className="side-stale">Последние полученные данные</small>}
+    {Array.from(houses.values(), (group) => <div className="side-house" key={group[0].greenhouse_id}>
+      <small>{group[0].greenhouse_name}</small>
+      <div className="side-zone-grid">{group.map((zone) => {
+        const path = `/zones/${zone.id}`
+        const sensor = zone.sensors.find(({ kind }) => kind === 'TEMP')
+        const temperature = sensor && !sensor.is_stale && sensor.value !== null ? `${number(sensor.value, 1)}°` : '—'
+        return <Link key={zone.id} href={path} aria-current={current === path ? 'page' : undefined}>
+          <span>{zone.name}</span><b>{temperature}</b>
+        </Link>
+      })}</div>
+    </div>)}
+  </section>
 }

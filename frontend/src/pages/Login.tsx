@@ -1,12 +1,14 @@
-import { ArrowRight, Sprout } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Sprout } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, isDemo, signIn } from '../api/client'
 import { demoCredentials } from '../api/demoCredentials'
-import { Badge, Field, Notice } from '../components/ui'
+import { Field, Notice } from '../components/ui'
+import greenhouseDrawing from '../assets/greenhouse-drawing.svg'
 
 export function Login({ reason, onSuccess }: { reason?: string; onSuccess: (token: string, expiresIn: number) => void }) {
   const running = useRef(false)
+  const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string>()
   const [blockedUntil, setBlockedUntil] = useState<number>()
@@ -61,17 +63,28 @@ export function Login({ reason, onSuccess }: { reason?: string; onSuccess: (toke
     <section className="login-panel" aria-labelledby="login-heading">
       <div className="login-brand wordmark"><span><Sprout size={24} /></span><strong>SmartFarm</strong></div>
       <h1 id="login-heading">Вход оператора</h1>
-      <p className="muted">Войдите, чтобы открыть данные и управление теплицей.</p>
+      <p className="login-intro">Управление теплицами и поливом</p>
       {reason && !error && <Notice message={reason} />}
       <form className="stack login-form" onSubmit={(event) => void submit(event)}>
         <Field label="Имя пользователя"><input name="username" autoComplete="username" required maxLength={100} /></Field>
-        <Field label="Пароль"><input name="password" type="password" autoComplete="current-password" required maxLength={128} /></Field>
+        <div className="field">
+          <label htmlFor="login-password">Пароль</label>
+          <div className="password-field">
+            <input id="login-password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} />
+            <button type="button" className="password-toggle" aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setVisible((previous) => !previous)}>
+              {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
         <Notice message={error && (blocked ? `${error} Повторите через ${wait} с.` : error)} />
         <button className="button primary" disabled={pending || blocked} type="submit">
           {pending ? 'Проверяем данные…' : 'Войти'}<ArrowRight size={17} aria-hidden="true" />
         </button>
       </form>
-      {isDemo && <div className="login-demo"><Badge>Деморежим</Badge><small>Имя: <code>{demoCredentials.username}</code> · пароль: <code>{demoCredentials.password}</code></small></div>}
+      {isDemo && <div className="login-demo"><small>Для просмотра используйте <code>{demoCredentials.username}</code> и <code>{demoCredentials.password}</code></small></div>}
     </section>
+    <div className="login-visual" aria-hidden="true">
+      <img src={greenhouseDrawing} alt="" width={560} height={456} />
+    </div>
   </main>
 }

@@ -15,7 +15,7 @@ const token = 'contract.test.access-token'
 
 async function submitLogin(page: Page, password = credentials.password) {
   await page.getByLabel('Имя пользователя').fill(credentials.username)
-  await page.getByLabel('Пароль').fill(password)
+  await page.getByLabel('Пароль', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 }
 
@@ -77,7 +77,7 @@ test('ожидание шага, сохранение последнего со�
   await expect(page.getByRole('main')).toContainText('180')
   phase = 'done'
   await page.getByRole('button', { name: 'Повторить' }).click()
-  await expect(page.getByRole('main')).toContainText('10:35')
+  await expect(page.getByRole('main')).toContainText('13:35')
   await expect(page.getByRole('main')).toContainText('175')
   await expect(step).toBeEnabled()
 })
@@ -146,8 +146,8 @@ test('E12: контрольные числа, взвешенный итог и �
   })
 
   await openAsOperator(page, '/reports')
-  await page.getByLabel('Начало периода UTC').fill('2026-01-01T10:00')
-  await page.getByLabel('Конец периода UTC').fill('2026-01-01T10:30')
+  await page.getByLabel('Начало периода').fill('2026-01-01T13:00')
+  await page.getByLabel('Конец периода').fill('2026-01-01T13:30')
   const query = page.waitForRequest((request) => {
     const url = new URL(request.url())
     return url.pathname === '/api/v1/reports/zones' && url.searchParams.get('from') === '2026-01-01T10:00:00.000Z'
@@ -213,7 +213,7 @@ test('E14: прямой маршрут требует входа, пароль �
   expect(protectedRequests).toBe(0)
   await submitLogin(page, 'wrong-password')
   await expect(page.getByRole('alert')).toContainText('Неверное имя пользователя или пароль.')
-  await expect(page.getByLabel('Пароль')).toHaveValue('')
+  await expect(page.getByLabel('Пароль', { exact: true })).toHaveValue('')
   expect(protectedRequests).toBe(0)
 
   await submitLogin(page)
@@ -363,7 +363,7 @@ test('T023: сценарий зоны, режим и ручная команда
   await expect(page.getByRole('button', { name: 'Шаг +5 мин' })).toBeDisabled()
   await page.getByRole('button', { name: 'Пауза', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Шаг +5 мин' })).toBeEnabled()
-  await page.getByRole('link', { name: /Зона D/ }).click()
+  await page.getByRole('main').getByRole('link', { name: /Зона D/ }).click()
   await expect(page.getByText('Отключён', { exact: true })).toBeVisible()
   await expect(page.getByText('Нет показаний за этот период').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Вкл.' })).toBeDisabled()
@@ -467,7 +467,7 @@ test('T039: подтверждение остаётся в активных со
   await page.getByRole('navigation').getByRole('link', { name: 'Ресурсы' }).click()
   await expect(page.getByText('Пополнение воды')).toBeVisible()
   const applied = page.waitForRequest((request) => new URL(request.url()).searchParams.get('kind') === 'ENERGY_KWH')
-  await page.getByLabel('Ресурс', { exact: true }).selectOption('ENERGY_KWH')
+  await page.getByRole('group', { name: 'Ресурс' }).getByRole('button', { name: 'Энергия' }).click()
   await applied
   await expect(page.getByText('Движений за этот период нет')).toBeVisible()
 })

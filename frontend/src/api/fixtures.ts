@@ -313,7 +313,15 @@ export async function demoFetch(path: string, init?: RequestInit): Promise<Respo
         if (entry !== 'movements') return json(resources)
         if (!validPeriod(searchParams)) return invalid('Начало периода должно быть раньше окончания.')
         return paginated(movements.filter((m) => inPeriod(m.occurred_at, searchParams) && (!searchParams.has('kind') || m.kind === searchParams.get('kind'))).reverse(), searchParams)
-      case 'alerts': return paginated(alerts.filter((a) => searchParams.get('active_only') === 'false' || a.status !== 'RESOLVED').reverse(), searchParams)
+      case 'alerts': {
+        const zoneId = searchParams.get('zone_id')
+        const severity = searchParams.get('severity')
+        return paginated(alerts.filter((alert) =>
+          (searchParams.get('active_only') === 'false' || alert.status !== 'RESOLVED')
+          && (!zoneId || (zoneId === 'farm' ? alert.zone_id === null : alert.zone_id === Number(zoneId)))
+          && (!severity || alert.severity === severity),
+        ).reverse(), searchParams)
+      }
       case 'reports': {
         if (!validPeriod(searchParams)) return invalid('Начало периода должно быть раньше окончания.')
         const zoneId = Number(searchParams.get('zone_id'))

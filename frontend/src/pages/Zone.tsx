@@ -71,7 +71,7 @@ function SensorChart({ sensor, readings, target }: { sensor: Sensor; readings?: 
     <div className="row between"><h3><Icon size={17} />{moisture ? 'Влажность почвы' : 'Температура'}</h3>
       <Badge tone={sensor.status === 'OFFLINE' ? 'bad' : sensor.is_stale ? 'warn' : 'good'}>{sensor.status === 'OFFLINE' ? 'Отключён' : sensor.is_stale ? 'Данные устарели' : 'На связи'}</Badge>
     </div>
-    <div className="sensor-value"><strong>{number(sensor.value)}{sensor.value !== null && <small>{unit}</small>}</strong><div><small>{sensor.measured_at ? `Показание · ${timestamp(sensor.measured_at)} UTC` : 'Показаний ещё нет'}</small>{target !== undefined && <small>Цель {number(target)}{unit}</small>}</div></div>
+    <div className="sensor-value"><strong>{number(sensor.value)}{sensor.value !== null && <small>{unit}</small>}</strong><div><small>{sensor.measured_at ? `Показание · ${timestamp(sensor.measured_at)}` : 'Показаний ещё нет'}</small>{target !== undefined && <small>Цель {number(target)}{unit}</small>}</div></div>
     {readings?.length ? <TimeChart readings={readings} low={floor} high={ceiling} target={target} unit={unit} tone={moisture ? 'wet' : 'warm'} />
       : readings && <Empty title="Нет показаний за этот период" detail="Выберите другой диапазон." />}
   </section>

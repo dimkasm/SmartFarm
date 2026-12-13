@@ -25,7 +25,7 @@ export function Panel({ title, subtitle, action, children, className = '' }: {
 }
 
 export function Badge({ children, tone = 'default' }: { children: ReactNode; tone?: 'default' | 'good' | 'warn' | 'bad' }) {
-  return <span className={`badge ${tone}`}><i aria-hidden="true" />{children}</span>
+  return <span className={`badge ${tone}`}>{children}</span>
 }
 
 export function Empty({ title, detail }: { title: string; detail?: string }) {
@@ -63,6 +63,7 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
 }
 
 export function Pagination({ offset, limit, total, onChange }: { offset: number; limit: number; total: number; onChange: (offset: number) => void }) {
+  if (total <= limit) return null
   return <div className="pagination"><small>{total ? `${Math.min(offset + 1, total)}–${Math.min(offset + limit, total)} из ${total}` : '0 записей'}</small><div className="row">
     <button className="button compact" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>Назад</button>
     <button className="button compact" disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}>Дальше</button>
