@@ -6,9 +6,9 @@
 | Таблица | Поля (помимо id) | Ограничения/смысл |
 |---|---|---|
 | farms | name TEXT, water_price_per_l NUMERIC, energy_price_per_kwh NUMERIC | оба тарифа >=0; один seed farm |
-| greenhouses | farm_id FK farms, name TEXT | UNIQUE(farm_id,name) |
+| greenhouses | farm_id FK farms, name TEXT, area_m2? NUMERIC, layout_version INT | UNIQUE(farm_id,name). Площадь отделена от суммы площадей зон. Версия растёт при записи плана или зоны. |
 | zones | greenhouse_id FK greenhouses, name TEXT, area_m2 NUMERIC | >0; UNIQUE(greenhouse_id,name) |
-| crops | name TEXT, growth_days INT, yield_kg_m2 NUMERIC, moisture_min/target/max NUMERIC, temp_min/target/max NUMERIC | UNIQUE(name); days/yield >0; 0<=moisture_min<target<max<=100; temp_min<target<max |
+| crops | name TEXT, crop_type TEXT, growth_days INT, yield_kg_m2 NUMERIC, moisture_min/target/max NUMERIC, temp_min/target/max NUMERIC | UNIQUE(name); days/yield >0; 0<=moisture_min<target<max<=100; temp_min<target<max |
 | plantings | zone_id FK zones, crop_id FK crops, quantity INT, planted_at, expected_at, finished_at?, status TEXT, expected_kg, area_m2_snapshot, moisture_min/target/max, temp_min/target/max | ACTIVE/FINISHED; quantity>0; expected_kg>0; snapshot культуры и площади неизменяем; finish>=planted; дата и статус согласованы |
 | zone_state | zone_id PK/FK zones, temperature_c, moisture_pct, scenario TEXT, scenario_applied TEXT | moisture 0..100; NORMAL/DRY/HOT/SENSOR_OFFLINE для обоих полей; scenario_applied initial NORMAL; хранится физическое состояние, не измерение |
 | sensors | zone_id FK zones, kind TEXT, status TEXT | TEMP/MOISTURE; ONLINE/OFFLINE; UNIQUE(zone_id,kind) |

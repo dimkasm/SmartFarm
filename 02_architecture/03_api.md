@@ -16,9 +16,11 @@
 | Method + path | Body / query | Success |
 |---|---|---|
 | POST `/auth/login` | `{username,password}` | 200 `{access_token,token_type,expires_in}`; 401/422/429 при отказе |
-| GET `/farm` | — | farm `{id,name,greenhouses:[{id,name,zones:[{id,name,area_m2,active_planting_id}]}]}` |
+| GET `/farm` | — | farm `{id,name,greenhouses:[Greenhouse]}` |
+| POST `/greenhouses` | `{name,area_m2,zones:[{name,area_m2}]}` | 201 Greenhouse с созданными зонами |
+| PUT `/greenhouses/{id}` | Те же поля + `layout_version`. Существующие зоны передаются с `id` | Greenhouse. Сохраняет план одной транзакцией |
 | POST `/zones` | `{greenhouse_id,name,area_m2}` | Zone `{id,greenhouse_id,name,area_m2,active_planting_id}` |
-| PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone; area change только без истории |
+| PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone. Изменение площади сохраняет параметры ранее созданных посадок |
 | DELETE `/zones/{id}` | — | 204; только без истории |
 | GET `/crops` | — | items Crop |
 | POST `/crops` | Crop без id | Crop |
@@ -49,7 +51,8 @@
 | GET `/health` | — | `{status:"ok",db:true}`; 503 при недоступности БД |
 
 ## DTO (обязательные поля)
-- Crop: `id,name,growth_days,yield_kg_m2,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
+- Greenhouse: `id,name,area_m2,layout_version,zones`. Для прежних теплиц площадь может быть `null` до первого сохранения плана. В `zones` для каталога передаётся `has_history`. Сумма зон не превышает заданную площадь. Устаревший план возвращает 409 `LAYOUT_CHANGED`. Пересчёт площади сохраняет параметры ранее созданных посадок.
+- Crop: `id,name,crop_type,growth_days,yield_kg_m2,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
 - Planting: `id,zone_id,crop_id,crop_name,quantity,planted_at,expected_at,finished_at(nullable),status,expected_kg,area_m2_snapshot,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
 - Equipment: `id,zone_id,kind,mode,is_on,manual_requested,power_kw,flow_l_min`. is_on derived, not separate source of truth.
 - SensorOverview: `id,kind,status,value(nullable),measured_at(nullable),is_stale` (offline or no data or measurement older than 10 model minutes).
