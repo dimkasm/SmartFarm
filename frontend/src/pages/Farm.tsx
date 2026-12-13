@@ -1,7 +1,7 @@
 import { ArrowUpRight, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { mutate } from '../api/client'
+import { ApiError, mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
 import type { Crop, Farm, Items, Zone } from '../api/types'
 import { Badge, Dialog, Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '../components/ui'
@@ -79,14 +79,21 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
 }) {
   const action = useAction()
   const [validation, setValidation] = useState<string>()
+  const nameInput = useRef<HTMLInputElement>(null)
+  const [duplicateName, setDuplicateName] = useState(false)
   const current = edit.kind === 'zone' ? edit.zone : edit.crop
   const path = edit.kind === 'zone' ? '/zones' : '/crops'
+
+  useLayoutEffect(() => {
+    if (duplicateName && action.error && document.activeElement === document.body) nameInput.current?.focus()
+  }, [duplicateName, action.error])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name')).trim()
     setValidation(undefined)
+    setDuplicateName(false)
     if (!name) { setValidation('Введите название.'); return }
     const fields = edit.kind === 'zone'
       ? { area_m2: Number(form.get('area_m2')), ...(!current && { greenhouse_id: Number(form.get('greenhouse_id')) }) }
@@ -98,19 +105,29 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
       setValidation('Минимум должен быть ниже цели, а цель — ниже максимума.')
       return
     }
-    const success = await action.run(() => mutate(current ? `${path}/${current.id}` : path, current ? 'PATCH' : 'POST', { name, ...fields }))
+    const success = await action.run(async () => {
+      try {
+        await mutate(current ? `${path}/${current.id}` : path, current ? 'PATCH' : 'POST', { name, ...fields })
+      } catch (error) {
+        if (edit.kind === 'zone' && !current && error instanceof ApiError && error.status === 409
+          && error.code === 'DUPLICATE_NAME' && nameInput.current?.value.trim() === name) setDuplicateName(true)
+        throw error
+      }
+    })
     if (success) { refresh(); close() }
   }
 
   return <Dialog title={current ? `Редактирование · ${current.name}` : edit.kind === 'zone' ? 'Новая зона' : 'Новая культура'} close={close}>
     <form className="stack" onSubmit={(event) => void submit(event)}>
-      <Field label="Название"><input name="name" defaultValue={current?.name} required maxLength={100} /></Field>
+      <Field label="Название"><input ref={nameInput} name="name" defaultValue={current?.name} required maxLength={100}
+        aria-invalid={duplicateName || undefined} aria-describedby={duplicateName ? 'zone-name-error' : undefined}
+        onChange={() => { if (duplicateName) { setDuplicateName(false); action.clear() } }} /></Field>
       {edit.kind === 'zone' ? <div className="form-grid">
         {!edit.zone && <Field label="Теплица"><select aria-label="Теплица" name="greenhouse_id" required>{greenhouses.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
         <Field label="Площадь, м²"><input name="area_m2" type="number" min="0.0001" step="any" defaultValue={edit.zone?.area_m2} required /></Field>
       </div> : <div className="form-grid">{cropFields.map(({ key, label, step, ...bounds }) =>
         <Field key={key} label={label}><input name={key} type="number" step={step} {...bounds} defaultValue={edit.crop?.[key]} required /></Field>)}</div>}
-      <Notice message={validation ?? action.error} />
+      {duplicateName ? <div id="zone-name-error"><Notice message={action.error} /></div> : <Notice message={validation ?? action.error} />}
       <div className="dialog-actions"><button type="button" className="button" onClick={close}>Отмена</button><button className="button primary" disabled={action.pending}>Сохранить</button></div>
     </form>
   </Dialog>
