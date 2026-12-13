@@ -180,6 +180,41 @@ test('E12: контрольные числа, взвешенный итог и �
   await expect(page.getByRole('row', { name: /Итого/ })).toContainText('25%')
 })
 
+test('фильтр периода следует за модельным временем и сохраняет незаконченный ввод', async ({ page }) => {
+  let latest = simulatedAt
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/dashboard') {
+      return route.fulfill({ json: { ...dashboard, simulation: { ...dashboard.simulation, simulated_at: latest } } })
+    }
+    if (url.pathname === '/api/v1/reports/zones') {
+      return route.fulfill({ json: { from: url.searchParams.get('from'), to: url.searchParams.get('to'), items: [], totals: {} } })
+    }
+    if (url.pathname === '/api/v1/reports/plantings') return route.fulfill({ json: { items: [] } })
+  })
+
+  await openAsOperator(page, '/reports')
+  const start = page.getByLabel('Начало периода')
+  const end = page.getByLabel('Конец периода')
+  await expect(end).toHaveValue('2026-01-01T13:31')
+
+  latest = '2026-01-01T10:35:00Z'
+  await expect(end).toHaveValue('2026-01-01T13:36')
+  await start.fill('2026-01-01T13:00')
+  latest = '2026-01-01T10:40:00Z'
+  await expect(page.getByText('1 янв. 2026 г., 13:41', { exact: false })).toBeVisible()
+  await expect(start).toHaveValue('2026-01-01T13:00')
+  await expect(end).toHaveValue('2026-01-01T13:36')
+
+  const applied = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === '/api/v1/reports/zones'
+      && url.searchParams.get('from') === '2026-01-01T10:00:00.000Z'
+      && url.searchParams.get('to') === '2026-01-01T10:36:00.000Z'
+  })
+  await page.getByRole('button', { name: 'Применить' }).click()
+  await applied
+})
+
 test('на ширине 768 px меню доступно по имени и с клавиатуры', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 })
   await intercept(page, () => undefined)
