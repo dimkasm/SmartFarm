@@ -72,8 +72,8 @@ def update_zone(db, state, zone, tick_no, end):
     reconcile(db, farm_id, zone_id, "HIGH_TEMP", bool(planting and temperature > planting["temp_max"]), end)
 
 
-def tick(db):
-    state = lock_state(db)
+def tick(db, farm_id=None):
+    state = lock_state(db, farm_id)
     if state["mode"] == "PAUSED" and not state["pending_step"]:
         db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp() WHERE farm_id = %s", (state["farm_id"],))
         return False

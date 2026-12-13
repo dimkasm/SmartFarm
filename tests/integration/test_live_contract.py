@@ -5,10 +5,11 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from app.db import connect
+from app.db import connect, open_connection
 from scripts.migrate import migrate
 from scripts.seed import seed
 from simulation import tick as worker
+from simulation.worker import run_cycle
 
 START = "2026-01-01T08:00:00Z"
 PERIOD = {"from": START, "to": "2026-01-01T12:00:00Z"}
@@ -52,6 +53,75 @@ def test_migrations_and_monitoring(api):
     assert readings == sorted(readings, key=lambda row: row["measured_at"])
     assert call(api, "GET", "/zones/1/readings", params={**PERIOD, "from": "2026-01-01T11:00:00Z"}) == {"items": []}
     assert call(api, "GET", "/zones/1/readings", 422, params={"from": START, "to": START})["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_farm_catalog_create_and_rename(api):
+    existing = call(api, "GET", "/farm")
+    new = call(api, "POST", "/farms", 201, json={"name": "  Долина  "})
+    assert new["name"] == "Долина" and new["greenhouses"] == []
+    scope = {"farm": new["id"]}
+    assert call(api, "GET", "/farm", params=scope) == new
+    assert call(api, "GET", "/farm") == existing
+    assert call(api, "GET", "/resources", params=scope)["water_l"] == 0
+    assert call(api, "GET", "/simulation", params=scope)["mode"] == "PAUSED"
+    call(api, "POST", "/farms", 409, json={"name": "долина"})
+    call(api, "POST", "/farms", 422, json={"name": "  "})
+    call(api, "PATCH", "/farms/9999", 404, json={"name": "Овощная"})
+    renamed = call(api, "PATCH", f'/farms/{new["id"]}', json={"name": "Овощная"})
+    assert renamed == {**new, "name": "Овощная"}
+    assert call(api, "GET", "/farms") == {"items": [existing, renamed]}
+    call(api, "GET", "/dashboard", 422, params={"farm": -1})
+    call(api, "GET", "/dashboard", 404, params={"farm": 9999})
+    call(api, "GET", "/resources", 422, params={"farm": "all"})
+
+
+def test_farm_scope_applies_to_queries_writes_and_worker(api):
+    original = call(api, "GET", "/dashboard")
+    new = call(api, "POST", "/farms", 201, json={"name": "Южная"})
+    scope = {"farm": new["id"]}
+    house = call(api, "POST", "/greenhouses", 201, params=scope, json={
+        "name": "Теплица 1", "area_m2": 30, "zones": [{"name": "A", "area_m2": 30}],
+    })
+    zone_id = house["zones"][0]["id"]
+    zone = call(api, "GET", f"/zones/{zone_id}", params=scope)
+    existing = original["zones"][0]
+    equipment_id, planting_id = existing["equipment"][0]["id"], existing["planting"]["id"]
+    call(api, "GET", f"/zones/{zone_id}", 404)
+    call(api, "GET", "/zones/1", 404, params=scope)
+    call(api, "GET", "/zones/1/readings", 404, params={**scope, **PERIOD})
+    call(api, "DELETE", "/zones/1", 404, params=scope)
+    call(api, "PUT", "/zones/1/scenario", 404, params=scope, json={"scenario": "DRY"})
+    call(api, "PATCH", f"/equipment/{equipment_id}/mode", 404, params=scope, json={"mode": "MANUAL"})
+    call(api, "GET", f"/plantings/{planting_id}/harvests", 404, params=scope)
+    assert call(api, "GET", "/plantings", params=scope) == {"items": []}
+    call(api, "POST", "/plantings", 201, params=scope, json={"zone_id": zone_id, "crop_id": 1, "quantity": 10})
+    assert call(api, "GET", "/reports/plantings", params={**PERIOD, **scope})["items"][0]["zone_id"] == zone_id
+    assert [row["zone_id"] for row in call(api, "GET", "/reports/zones", params={**PERIOD, **scope})["items"]] == [zone_id]
+    assert call(api, "GET", "/resources/movements", params={**PERIOD, **scope})["total"] == 0
+
+    call(api, "POST", "/simulation/step", 202, params=scope, json={})
+    with open_connection(autocommit=True) as db:
+        run_cycle(db)
+    view = call(api, "GET", "/dashboard", params=scope)
+    assert view["simulation"]["tick_no"] == 1
+    assert view["simulation"]["worker_alive"] and view["zones"][0]["id"] == zone["id"]
+    assert call(api, "GET", "/simulation")["tick_no"] == 0
+    assert len(call(api, "GET", f"/zones/{zone_id}/readings", params={**PERIOD, **scope})["items"]) == 2
+    alert = call(api, "GET", "/alerts", params=scope)["items"][0]
+    assert alert["code"] == "WATER_EMPTY"
+    call(api, "POST", f'/alerts/{alert["id"]}/ack', 404, json={})
+    assert call(api, "GET", "/alerts", params={"farm": "all"})["items"] == [alert]
+    assert call(api, "POST", f'/alerts/{alert["id"]}/ack', params=scope, json={})["status"] == "ACKNOWLEDGED"
+    total = call(api, "GET", "/dashboard", params={"farm": "all"})
+    assert total["simulation"] is None and len(total["zones"]) == len(original["zones"]) + 1
+    assert total["farm_alert_counts"][str(new["id"])]["CRITICAL"] == 1
+
+    refill = {"operation_key": str(uuid4()), "quantity_l": 50}
+    result = call(api, "POST", "/resources/water/refill", params=scope, json=refill)
+    assert result["water_l"] == 50
+    assert call(api, "POST", "/resources/water/refill", params=scope, json=refill) == result
+    assert call(api, "GET", "/resources")["water_l"] == original["resources"]["water_l"]
+    assert call(api, "GET", "/resources/movements", params={**PERIOD, **scope})["total"] == 1
 
 
 def test_greenhouse_layout_is_atomic_and_keeps_planting_snapshots(api):

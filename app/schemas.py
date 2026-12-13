@@ -17,6 +17,8 @@ PlantingStatus = Literal["ACTIVE", "FINISHED"]
 Id = Annotated[int, Field(gt=0, le=2**63 - 1, strict=True)]
 RouteId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 ZoneFilter = Annotated[int | None, Query(gt=0, le=2**63 - 1)]
+FarmId = Annotated[int, Query(gt=0, le=2**63 - 1)]
+FarmView = FarmId | Literal["all"] | None
 Quantity = Annotated[int, Field(gt=0, le=2**31 - 1, strict=True)]
 Name = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=100)]
 Number = Annotated[Decimal, Field(max_digits=14, decimal_places=4, allow_inf_nan=False)]
@@ -36,6 +38,10 @@ class Patch(Input):
         if not self.model_fields_set or any(getattr(self, key) is None for key in self.model_fields_set):
             raise ValueError("Provide at least one non-null field")
         return self
+
+
+class FarmData(Input):
+    name: Name
 
 
 class LayoutZone(Input):

@@ -4,9 +4,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from app.api.monitoring import RESOURCES
-from app.db import connect, items, lock_state
+from app.db import connect, items, lock_state, resolve_farm
 from app.errors import conflict, missing
-from app.schemas import Input, Limit, Offset, Period, Refill, ResourceKind, RouteId, ZoneFilter
+from app.schemas import FarmId, FarmView, Input, Limit, Offset, Period, Refill, ResourceKind, RouteId, ZoneFilter
 
 router = APIRouter()
 REPORTS = Path(__file__).resolve().parents[2] / "sql/reports"
@@ -16,11 +16,12 @@ PLANTING_REPORT = (REPORTS / "plantings.sql").read_text(encoding="utf-8")
 MOVEMENT_SOURCE = """
     FROM resource_movements m LEFT JOIN equipment_runs r ON r.id = m.run_id
     LEFT JOIN equipment e ON e.id = r.equipment_id
-    WHERE m.occurred_at >= %(start)s AND m.occurred_at < %(end)s
+    WHERE m.farm_id = %(farm_id)s AND m.occurred_at >= %(start)s AND m.occurred_at < %(end)s
     AND (%(kind)s::text IS NULL OR m.kind = %(kind)s)
 """
 ALERT_FILTER = """
-    FROM alerts WHERE (NOT %(active)s OR status <> 'RESOLVED')
+    FROM alerts WHERE (%(farm_id)s::bigint IS NULL OR farm_id = %(farm_id)s)
+    AND (NOT %(active)s OR status <> 'RESOLVED')
     AND (NOT %(farm_only)s OR zone_id IS NULL)
     AND (%(zone_id)s::bigint IS NULL OR zone_id = %(zone_id)s)
     AND (%(severity)s::text IS NULL OR severity = %(severity)s)
@@ -29,15 +30,17 @@ AlertZone = Annotated[int, Query(gt=0, le=2**63 - 1)] | Literal["farm"] | None
 
 
 @router.get("/resources")
-def resources():
-    with connect() as db:
-        return db.execute(RESOURCES).fetchone()
+def resources(farm: FarmId | None = None):
+    with connect(snapshot=True) as db:
+        return db.execute(f"{RESOURCES} WHERE b.farm_id = %s", (resolve_farm(db, farm),)).fetchone()
 
 
 @router.get("/resources/movements")
-def movements(period: Period, kind: ResourceKind | None = None, limit: Limit = 100, offset: Offset = 0):
+def movements(period: Period, kind: ResourceKind | None = None, limit: Limit = 100, offset: Offset = 0,
+              farm: FarmId | None = None):
     params = {"start": period[0], "end": period[1], "kind": kind, "limit": limit, "offset": offset}
     with connect(snapshot=True) as db:
+        params["farm_id"] = resolve_farm(db, farm)
         total = db.execute(f"SELECT count(*) {MOVEMENT_SOURCE}", params).fetchone()["count"]
         rows = db.execute(f"""
             SELECT m.id, m.kind, m.direction, m.quantity, m.unit_price, m.occurred_at, m.run_id,
@@ -48,26 +51,28 @@ def movements(period: Period, kind: ResourceKind | None = None, limit: Limit = 1
 
 
 @router.post("/resources/water/refill")
-def refill(body: Refill):
+def refill(body: Refill, farm: FarmId | None = None):
     with connect() as db:
-        state = lock_state(db)
+        state = lock_state(db, farm)
         key = str(body.operation_key)
         db.execute("CALL refill_water(%s, %s, %s, %s)",
                    (state["farm_id"], body.quantity_l, key, state["simulated_at"]))
         return db.execute("""
             SELECT b.water_l, m.id AS movement_id, m.quantity AS quantity_l
             FROM resource_movements m JOIN resource_balances b ON b.farm_id = m.farm_id
-            WHERE m.operation_key = %s
-            """, (key,)).fetchone()
+            WHERE m.farm_id = %s AND m.operation_key = %s
+            """, (state["farm_id"], key)).fetchone()
 
 
 @router.get("/alerts")
 def alerts(active_only: bool = True, limit: Limit = 100, offset: Offset = 0,
-           zone_id: AlertZone = None, severity: Literal["WARNING", "CRITICAL"] | None = None):
+           zone_id: AlertZone = None, severity: Literal["WARNING", "CRITICAL"] | None = None,
+           farm: FarmView = None):
     params = {"active": active_only, "limit": limit, "offset": offset,
               "zone_id": zone_id if isinstance(zone_id, int) else None,
               "farm_only": zone_id == "farm", "severity": severity}
     with connect(snapshot=True) as db:
+        params["farm_id"] = None if farm == "all" else resolve_farm(db, farm)
         total = db.execute(f"SELECT count(*) {ALERT_FILTER}", params).fetchone()["count"]
         rows = db.execute(f"""
             SELECT * {ALERT_FILTER} ORDER BY opened_at DESC, id DESC
@@ -77,10 +82,10 @@ def alerts(active_only: bool = True, limit: Limit = 100, offset: Offset = 0,
 
 
 @router.post("/alerts/{id}/ack")
-def acknowledge(id: RouteId, body: Input):
+def acknowledge(id: RouteId, body: Input, farm: FarmId | None = None):
     with connect() as db:
-        state = lock_state(db)
-        row = db.execute("SELECT * FROM alerts WHERE id = %s", (id,)).fetchone()
+        state = lock_state(db, farm)
+        row = db.execute("SELECT * FROM alerts WHERE id = %s AND farm_id = %s", (id, state["farm_id"])).fetchone()
         if row is None:
             raise missing()
         if row["status"] == "RESOLVED":
@@ -93,17 +98,19 @@ def acknowledge(id: RouteId, body: Input):
 
 
 @router.get("/reports/zones")
-def zone_report(period: Period, zone_id: ZoneFilter = None):
+def zone_report(period: Period, zone_id: ZoneFilter = None, farm: FarmId | None = None):
     with connect(snapshot=True) as db:
-        rows = db.execute(ZONE_REPORT, {"start": period[0], "end": period[1], "zone_id": zone_id}).fetchall()
+        rows = db.execute(ZONE_REPORT, {
+            "start": period[0], "end": period[1], "zone_id": zone_id, "farm_id": resolve_farm(db, farm),
+        }).fetchall()
     *zones, totals = rows
     del totals["zone_id"], totals["zone_name"]
     return {"from": period[0], "to": period[1], "items": zones, "totals": totals}
 
 
 @router.get("/reports/plantings")
-def planting_report(period: Period, zone_id: ZoneFilter = None):
+def planting_report(period: Period, zone_id: ZoneFilter = None, farm: FarmId | None = None):
     with connect(snapshot=True) as db:
         return items(db.execute(
-            PLANTING_REPORT, {"start": period[0], "end": period[1], "zone_id": zone_id},
+            PLANTING_REPORT, {"start": period[0], "end": period[1], "zone_id": zone_id, "farm_id": resolve_farm(db, farm)},
         ).fetchall())
