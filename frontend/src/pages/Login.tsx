@@ -8,7 +8,7 @@ import { GreenhouseIllustration } from '../components/GreenhouseIllustration'
 import type { ThemeMode } from '../theme'
 
 export function Login({ reason, onSuccess, mode, onThemeChange }: {
-  reason?: string; onSuccess: (token: string, expiresIn: number) => void; mode: ThemeMode; onThemeChange: (mode: ThemeMode) => void
+  reason?: string; onSuccess: (token: string, expiresIn: number, username: string) => void; mode: ThemeMode; onThemeChange: (mode: ThemeMode) => void
 }) {
   const running = useRef(false)
   const [visible, setVisible] = useState(false)
@@ -40,7 +40,7 @@ export function Login({ reason, onSuccess, mode, onThemeChange }: {
     try {
       const session = await signIn(username, password)
       form.reset()
-      onSuccess(session.token, session.expiresIn)
+      onSuccess(session.token, session.expiresIn, username)
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 429) {
         const receivedAt = Date.now()

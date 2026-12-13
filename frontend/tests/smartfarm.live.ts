@@ -7,7 +7,7 @@ test.beforeAll(async ({ request }) => {
 })
 
 test('REST защищает чтение и команды, health и прямые ссылки доступны без токена', async ({ request }) => {
-  for (const path of ['/greenhouses/2', '/appearance']) {
+  for (const path of ['/greenhouses/2', '/appearance', '/profile']) {
     const shell = await request.get(path)
     expect(shell.status()).toBe(200)
     expect(shell.headers()['content-type']).toContain('text/html')
@@ -53,6 +53,8 @@ test('React: прямой переход, вход, выход и очистка
   await page.reload()
   await expect(page).toHaveURL('/login')
   await login(username, password)
+  await page.getByRole('link', { name: 'Профиль и настройки', exact: true }).click()
+  await expect(page.getByRole('heading', { name: username, exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Выйти' }).click()
   await expect(page).toHaveURL('/login')
   await expect(page.getByRole('heading', { name: 'Вода в баке' })).toHaveCount(0)

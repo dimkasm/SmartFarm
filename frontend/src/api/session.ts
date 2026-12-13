@@ -2,6 +2,7 @@ type SessionEnd = 'expired' | 'rejected' | 'logout'
 type SignedIn = {
   status: 'signed-in'
   token: string
+  username: string
   expiresAt: number
   signal: AbortSignal
 }
@@ -23,12 +24,12 @@ export function subscribeSession(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 
-export function startSession(token: string, seconds: number) {
+export function startSession(token: string, seconds: number, username: string) {
   controller?.abort()
   clearTimeout(expiration)
   controller = new AbortController()
   const session: SignedIn = {
-    status: 'signed-in', token, expiresAt: Date.now() + seconds * 1000, signal: controller.signal,
+    status: 'signed-in', token, username, expiresAt: Date.now() + seconds * 1000, signal: controller.signal,
   }
   snapshot = session
   expiration = setTimeout(() => endSession('expired', session), seconds * 1000)

@@ -11,6 +11,7 @@ import { Reports } from './pages/Reports'
 import { ResourcesPage } from './pages/Resources'
 import { ZonePage } from './pages/Zone'
 import { Appearance } from './pages/Appearance'
+import { Profile } from './pages/Profile'
 import { Empty, Link, Notice, PageTitle, Panel } from './components/ui'
 import { WorkspaceBar, WorkspaceNav } from './components/WorkspaceNav'
 import { linkToFarm, sections } from './workspaceRoutes'
@@ -20,7 +21,7 @@ import { useTheme } from './theme'
 
 function returnPath(target: string) {
   const path = target.split('?')[0]
-  return sections.some((item) => item.path === path) || /^\/(?:zones|greenhouses)\/\d+$/.test(path) ? target : '/'
+  return path === '/profile' || path === '/appearance' || sections.some((item) => item.path === path) || /^\/(?:zones|greenhouses)\/\d+$/.test(path) ? target : '/'
 }
 
 export function App() {
@@ -49,17 +50,17 @@ export function App() {
   if (session.status === 'signed-out') {
     const reason = session.reason === 'expired' || session.reason === 'rejected'
       ? 'Сеанс завершён. Войдите снова.' : undefined
-    return <Login reason={reason} mode={theme.mode} onThemeChange={theme.setMode} onSuccess={(token, expiresIn) => {
+    return <Login reason={reason} mode={theme.mode} onThemeChange={theme.setMode} onSuccess={(token, expiresIn, username) => {
       navigate(destination.current, true)
-      startSession(token, expiresIn)
+      startSession(token, expiresIn, username)
     }} />
   }
 
   const search = new URLSearchParams(url.split('?')[1])
-  return <Workspace key={isDemo ? search.get('farm') ?? 'all' : 'api'} path={path === '/login' ? '/' : path} search={search} theme={theme} />
+  return <Workspace key={isDemo ? search.get('farm') ?? 'all' : 'api'} path={path === '/login' ? '/' : path} search={search} theme={theme} username={session.username} />
 }
 
-function Workspace({ path, search, theme }: { path: string; search: URLSearchParams; theme: ReturnType<typeof useTheme> }) {
+function Workspace({ path, search, theme, username }: { path: string; search: URLSearchParams; theme: ReturnType<typeof useTheme>; username: string }) {
   const liveFarm = useResource<Farm>(isDemo ? null : '/farm')
   const demoFarms = useResource<Items<Farm>>(isDemo ? '/farms' : null)
   const farms = isDemo ? demoFarms.data?.items ?? [] : liveFarm.data ? [liveFarm.data] : []
@@ -71,7 +72,8 @@ function Workspace({ path, search, theme }: { path: string; search: URLSearchPar
   const requested = search.get('farm') ?? 'all'
   const scope = isDemo ? requested : ''
   const activeFarm = isDemo ? farms.find((farm) => String(farm.id) === scope) : farms[0]
-  const dashboard = useResource<WorkspaceDashboard>(path === '/appearance' ? null : dashboardPath, 2000)
+  const settings = path === '/profile' || path === '/appearance'
+  const dashboard = useResource<WorkspaceDashboard>(settings ? null : dashboardPath, 2000)
   const [starred, setStarred] = usePreference(`smartfarm.${isDemo ? 'demo' : 'api'}.starred`, [], isIdList)
   const [recent, setRecent] = usePreference(`smartfarm.${isDemo ? 'demo' : 'api'}.recent`, [], isIdList)
   const redirectFarm = isDemo && farms.length && objectFarm && scope === 'all' ? objectFarm.id : undefined
@@ -96,14 +98,14 @@ function Workspace({ path, search, theme }: { path: string; search: URLSearchPar
   return <div className="app work-app">
     <a className="skip" href="#main-content">Перейти к содержимому</a>
     <WorkspaceNav path={path} current={zoneId || houseId ? '/farm' : path} farms={farms} demo={isDemo}
-      starred={starred} recent={recent} active={dashboard.data?.active_alert_count} />
+      starred={starred} recent={recent} username={username} active={dashboard.data?.active_alert_count} />
     <div className="workspace">
       <WorkspaceBar farms={farms} scope={scope} demo={isDemo} />
       <main id="main-content" tabIndex={-1} className="main">
-        {path !== '/appearance' && <Notice message={farmResource.error} retry={farmResource.refresh} stale={!!farms.length} />}
-        <WorkspacePage dashboard={dashboard} path={path} search={search} theme={theme} zoneId={zoneId} houseId={houseId}
+        {!settings && <Notice message={farmResource.error} retry={farmResource.refresh} stale={!!farms.length} />}
+        {path === '/profile' ? <Profile username={username} /> : <WorkspacePage dashboard={dashboard} path={path} search={search} theme={theme} zoneId={zoneId} houseId={houseId}
           farms={farms} activeFarm={activeFarm} scope={scope} loadingFarm={farmResource.loading || redirectFarm !== undefined}
-          refreshFarm={farmResource.refresh} starred={starred} toggleStar={toggleStar} recordZone={recordZone} />
+          refreshFarm={farmResource.refresh} starred={starred} toggleStar={toggleStar} recordZone={recordZone} />}
       </main>
     </div>
   </div>

@@ -259,6 +259,13 @@ test('E14: прямой маршрут требует входа, пароль �
   const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]))
   expect(stored).not.toContain(token)
 
+  await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Профиль и настройки', exact: true }).click()
+  await expect(page.getByRole('heading', { name: credentials.username, exact: true })).toBeVisible()
+  await page.getByRole('link', { name: /Оформление/ }).click()
+  await expect(page).toHaveURL('/appearance')
+  await page.getByRole('link', { name: 'Профиль', exact: true }).click()
+  await expect(page).toHaveURL('/profile')
   await page.getByRole('button', { name: 'Выйти' }).click()
   await expect(page).toHaveURL('/login')
   await expect(page.getByText('Вода в баке')).toHaveCount(0)

@@ -1,7 +1,6 @@
-import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, Warehouse, X } from 'lucide-react'
+import { ChevronDown, CircleUserRound, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, Warehouse, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Farm } from '../api/types'
-import { endSession } from '../api/session'
 import { changeSearch } from '../navigation'
 import { linkToFarm, sections } from '../workspaceRoutes'
 import { isBoolean, usePreference } from '../preferences'
@@ -9,8 +8,8 @@ import { Link } from './ui'
 
 type ObjectLink = { id: number; zone: string; house: string; farm: Farm }
 
-export function WorkspaceNav({ path, current, farms, demo, active, starred, recent }: {
-  path: string; current: string; farms: Farm[]; demo: boolean; active?: number; starred: number[]; recent: number[]
+export function WorkspaceNav({ path, current, farms, demo, active, starred, recent, username }: {
+  path: string; current: string; farms: Farm[]; demo: boolean; active?: number; starred: number[]; recent: number[]; username: string
 }) {
   const [collapsed, setCollapsed] = usePreference('smartfarm.nav.collapsed', false, isBoolean)
   const [mobilePath, setMobilePath] = useState<string>()
@@ -72,7 +71,12 @@ export function WorkspaceNav({ path, current, farms, demo, active, starred, rece
           aria-label={desktopLabel} title={desktopLabel} onClick={() => setCollapsed(!collapsed)}>
           {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}<span>{desktopLabel}</span>
         </button>
-        <button className="nav-command work-sign-out" onClick={() => endSession('logout')} title="Выйти" aria-label="Выйти"><LogOut size={18} /><span>Выйти</span></button>
+        <Link href="/profile" className="nav-command nav-profile" aria-label="Профиль и настройки" title="Профиль и настройки"
+          aria-current={current === '/profile' ? 'page' : current === '/appearance' ? 'location' : undefined}
+          onClick={() => setMobilePath(undefined)}>
+          <CircleUserRound size={20} aria-hidden="true" />
+          <span className="nav-profile-text"><strong>{username}</strong><small>Профиль и настройки</small></span>
+        </Link>
       </div>
     </div>
   </aside>

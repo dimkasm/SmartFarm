@@ -1,4 +1,4 @@
-import { Bell, ChartNoAxesCombined, Droplets, LayoutGrid, Palette, Warehouse } from 'lucide-react'
+import { Bell, ChartNoAxesCombined, Droplets, LayoutGrid, Warehouse } from 'lucide-react'
 
 export const sections = [
   { path: '/', label: 'Обзор', Icon: LayoutGrid },
@@ -6,7 +6,6 @@ export const sections = [
   { path: '/resources', label: 'Ресурсы', Icon: Droplets },
   { path: '/alerts', label: 'События', Icon: Bell },
   { path: '/reports', label: 'Отчёты', Icon: ChartNoAxesCombined },
-  { path: '/appearance', label: 'Оформление', Icon: Palette },
 ]
 
 export function linkToFarm(path: string, farmId: number, demo: boolean) {

@@ -322,3 +322,17 @@
 }
 
 .report-table .report-house, .report-table thead .report-house { text-align: left; }
+
+.nav-profile[aria-current] { color: var(--green); background: var(--accent-soft); }
+.nav-profile-text { display: grid; min-width: 0; gap: 1px; }
+.nav-profile-text strong, .nav-profile-text small { overflow: hidden; text-overflow: ellipsis; }
+.nav-profile-text small { font-size: 11px; }
+.profile-layout { max-width: 620px; }
+.profile-identity { display: flex; align-items: center; gap: 13px; overflow-wrap: anywhere; }
+.profile-identity > svg { color: var(--green); }
+.profile-identity h2 { font-size: 19px; }
+.profile-setting { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 9px; border-radius: 10px; text-decoration: none; }
+.profile-setting:hover { background: var(--surface-hover); }
+.profile-setting > span { flex: 1; display: grid; gap: 2px; }
+.profile-setting > svg { color: var(--green); }
+.profile-logout.button { color: var(--bad-ink); }

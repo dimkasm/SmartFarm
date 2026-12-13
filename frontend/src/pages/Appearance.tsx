@@ -1,11 +1,12 @@
-import { Check, Monitor, Moon, Sun } from 'lucide-react'
-import { PageTitle, Panel } from '../components/ui'
+import { ArrowLeft, Check, Monitor, Moon, Sun } from 'lucide-react'
+import { Link, PageTitle, Panel } from '../components/ui'
 import { palettes, paletteStyle } from '../theme'
 import type { useTheme } from '../theme'
 
 export function Appearance({ theme }: { theme: ReturnType<typeof useTheme> }) {
   const modes = [{ id: 'system', name: 'Системная', Icon: Monitor }, { id: 'light', name: 'Светлая', Icon: Sun }, { id: 'dark', name: 'Тёмная', Icon: Moon }] as const
   return <>
+    <Link href="/profile" className="back"><ArrowLeft size={16} />Профиль</Link>
     <PageTitle title="Оформление" description="Выбранная тема и палитра сохраняются в браузере." />
     <div className="stack">
       <Panel title="Тема">
