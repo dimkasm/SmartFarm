@@ -47,6 +47,25 @@ export async function demoFetch(path: string, init?: RequestInit): Promise<Respo
 
   farms.forEach((farm) => farm.advance())
   if (pathname === '/farms' && method === 'GET') return json({ items: farms.map((farm) => farm.catalog()) })
+  const rename = pathname.match(/^\/farms\/(\d+)$/)
+  if ((pathname === '/farms' && method === 'POST') || (rename && method === 'PATCH')) {
+    const body = JSON.parse(String(init?.body)) as { name?: unknown }
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (!name || name.length > 100) return invalid('Введите название фермы.')
+    const id = Number(rename?.[1])
+    if (farms.some((farm) => farm.id !== id && farm.catalog().name.toLowerCase() === name.toLowerCase())) {
+      return fail(409, 'DUPLICATE_NAME', 'Такая запись уже существует.')
+    }
+    if (rename) {
+      const current = farms.find((farm) => farm.id === id)
+      if (!current) return missing()
+      current.rename(name)
+      return json(current.catalog())
+    }
+    const created = createDemoFarm(farms.length + 1, name, false)
+    farms.push(created)
+    return json(created.catalog(), 201)
+  }
 
   const scope = searchParams.get('farm')
   const farm = farms.find((item) => item.id === Number(scope))

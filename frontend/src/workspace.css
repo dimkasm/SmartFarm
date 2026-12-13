@@ -109,6 +109,18 @@
 .nav-drawer nav a[aria-current] { color: var(--green); background: var(--surface); border-color: var(--line); font-weight: 650; box-shadow: 0 2px 6px var(--glass-shadow); }
 .nav-drawer nav a:hover, .nav-command:hover, .nav-shortcuts a:hover { background: var(--surface-hover); color: var(--ink); }
 .nav-drawer nav a small { margin-left: auto; color: var(--warn-ink); background: var(--warn-bg); border-radius: 6px; min-width: 20px; padding: 0 4px; text-align: center; }
+.nav-farm-options { padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.nav-farm-options h2 { margin: 0 10px 4px; color: var(--muted); font-size: 12px; letter-spacing: 0; }
+.nav-farm-list { display: grid; max-block-size: clamp(132px, 27dvh, 220px); overflow: auto; padding: 3px; margin: -3px; }
+.nav-farm-list a {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  min-height: 44px; padding: 0 9px; border: 1px solid transparent; border-radius: 11px;
+  text-decoration: none; color: var(--muted);
+}
+.nav-farm-list a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-farm-list a:hover { background: var(--surface-hover); color: var(--ink); }
+.nav-farm-list a[aria-current] { color: var(--green); border-color: var(--line); background: var(--accent-soft); font-weight: 650; }
+.nav-command.nav-farm-expand { display: none; }
 .nav-saved:not(:empty) { margin-top: 16px; }
 .nav-shortcuts { padding: 12px 0; border-top: 1px solid var(--line); }
 .nav-shortcuts h2 { margin: 0 9px 5px; font-size: 12px; color: var(--muted); letter-spacing: 0; }
@@ -125,13 +137,42 @@
   border-bottom: 1px solid var(--line);
 }
 .workspace-bar .row { min-width: 0; }
-.farm-context { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 630; text-decoration: none; }
-.farm-context > svg:first-child { color: var(--green); }
-.farm-context-select { position: relative; }
-.farm-context select { appearance: none; border: 0; background: transparent; padding-left: 0; padding-right: 22px; max-width: 100%; }
-.farm-chevron { position: absolute; right: 3px; pointer-events: none; }
+.workspace-context { flex: 0 1 auto; flex-wrap: nowrap; gap: 8px; }
+.farm-context { display: inline-flex; min-width: 0; align-items: center; gap: 8px; color: var(--ink); font-weight: 640; }
+.farm-context svg { color: var(--green); flex: 0 0 auto; }
+.farm-context span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .demo-label { color: var(--muted); font-size: 11px; }
 .workspace-bar .workspace-search { font-size: 12px; color: var(--muted); white-space: normal; text-align: left; }
+.farm-directory-tools {
+  display: grid; grid-template-columns: minmax(0, 380px) minmax(150px, 190px) 1fr;
+  gap: 12px; align-items: end; margin-bottom: 16px;
+}
+.farm-directory-tools output { justify-self: end; padding-bottom: 10px; color: var(--muted); }
+.farm-directory { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
+.farm-directory-card {
+  min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.farm-directory-card[data-current=true] { border-color: var(--control-line); }
+.farm-card-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.farm-card-title h2 { margin: 0; font-size: 19px; line-height: 1.18; overflow-wrap: anywhere; }
+.farm-card-title h2 a { color: var(--ink); text-decoration-color: var(--control-line); text-underline-offset: 3px; }
+.farm-card-title h2 a:hover, .farm-card-title small { color: var(--green); }
+.farm-card-houses { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.farm-list-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.farm-directory-card .farm-list-actions { margin-top: auto; }
+.farm-list-actions .button { min-height: 44px; }
+.farm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; }
+.farm-stats > div { padding: 12px 8px; border-block: 1px solid var(--line); }
+.farm-stats > div + div { border-left: 1px solid var(--line); padding-left: 12px; }
+.farm-stats dt { color: var(--muted); font-size: 12px; }
+.farm-stats dd { margin: 3px 0 0; font-size: clamp(17px, 1rem + .55vw, 23px); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.farm-stats dd span { color: var(--muted); font-size: 12px; font-weight: 500; }
+.farm-detail-summary .farm-stats > div { border-top: 0; padding-top: 0; }
+.farm-detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.farm-detail-links .button { min-height: 44px; }
+.farm-detail-houses { margin-top: 24px; }
+.farm-detail-houses h2 { margin: 0 0 12px; }
 .work-app .main { padding-top: 29px; }
 .work-app .page-title { margin-bottom: 22px; }
 .workspace-icon { display: inline-grid; place-items: center; color: var(--green); background: var(--accent-soft); width: 38px; height: 38px; border-radius: 12px; flex: 0 0 auto; }
@@ -244,6 +285,8 @@
   .work-nav[data-collapsed=true] .nav-brand { justify-content: center; }
   .work-nav[data-collapsed=true] :is(.wordmark strong, .nav-drawer nav a span, .nav-drawer nav a small, .nav-saved, .nav-command span) { display: none; }
   .work-nav[data-collapsed=true] :is(.nav-drawer nav a, .nav-command) { justify-content: center; padding-inline: 0; }
+  .work-nav[data-collapsed=true] .nav-farm-options { display: none; }
+  .work-nav[data-collapsed=true] .nav-command.nav-farm-expand { display: flex; margin-bottom: 8px; }
 }
 @media (min-width: 721px) and (max-width: 1120px) {
   .work-app:not(:has(.work-nav[data-collapsed=true])) { grid-template-columns: 205px minmax(0, 1fr); }
@@ -280,10 +323,13 @@
   .ops-metric:nth-last-child(-n+2) { border-bottom: 0; }
   .ops-metric:first-child, .ops-metric:last-child { border-radius: 0; }
   .zone-intro { grid-template-columns: 1fr; }
+  .farm-directory-tools { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .farm-directory-tools output { justify-self: start; padding: 0; }
 }
 @keyframes nav-reveal { from { opacity: 0; transform: translateY(-4px); } }
 @media (max-width: 405px) {
-  .farm-context select { max-width: 155px; }
+  .workspace-bar .demo-label, .workspace-search span { display: none; }
+  .workspace-bar .workspace-search { min-width: 44px; min-height: 44px; justify-content: center; }
   .simulation-actions { margin-left: 0; }
   .catalog-filters { grid-template-columns: minmax(0, 1fr); }
   .catalog-options .segments button, .appearance-modes button { padding-inline: 7px; }

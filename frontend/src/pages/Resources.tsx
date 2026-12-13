@@ -27,8 +27,11 @@ function savedOperation(refillKey: string): RefillOperation | undefined {
   return undefined
 }
 
-export function ResourcesPage({ simulatedAt, zones, farmId, refreshOverview }: { simulatedAt?: string; zones: ZoneOverview[]; farmId?: number; refreshOverview: () => void }) {
-  const refillKey = `smartfarm.refill.${isDemo ? `demo.${farmId}` : 'api'}`
+export function ResourcesPage({ simulatedAt, zones, farmId, defaultFarmId, refreshOverview }: {
+  simulatedAt?: string; zones: ZoneOverview[]; farmId?: number; defaultFarmId?: number; refreshOverview: () => void
+}) {
+  const refillKey = isDemo ? `smartfarm.refill.demo.${farmId}`
+    : farmId === defaultFarmId ? 'smartfarm.refill.api' : `smartfarm.refill.api.${farmId}`
   const zoneIndex = new Map(zones.map((zone) => [zone.id, zone]))
   const resources = useResource<Resources>('/resources', 2500)
   const [selection, setSelection] = useState<Period>()

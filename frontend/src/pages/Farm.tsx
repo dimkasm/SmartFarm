@@ -19,8 +19,8 @@ type Removal = { path: string; name: string }
 type Result = { entry: HouseEntry; item?: HouseEntry['zones'][number] }
 const perPage = 12
 
-export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardError, loading, search, refresh }: {
-  farms: Farm[]; allFarms: boolean; demo: boolean; houseId?: number; dashboard?: WorkspaceDashboard; dashboardError?: string;
+export function FarmPage({ farms, allFarms, houseId, dashboard, dashboardError, loading, search, refresh }: {
+  farms: Farm[]; allFarms: boolean; houseId?: number; dashboard?: WorkspaceDashboard; dashboardError?: string;
   loading: boolean; search: URLSearchParams; refresh: () => void
 }) {
   const cropList = useResource<Items<Crop>>(allFarms ? null : '/crops')
@@ -36,7 +36,7 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
   const mode = search.get('type') ?? ''
   const find = search.get('find') === '1'
   const returnSearch = houseId ? new URLSearchParams(catalogReturn(search).split('?')[1]) : new URLSearchParams(search)
-  if (demo && !returnSearch.has('farm')) returnSearch.set('farm', allFarms ? 'all' : String(farms[0]?.id ?? 'all'))
+  if (!returnSearch.has('farm')) returnSearch.set('farm', allFarms ? 'all' : String(farms[0]?.id ?? 'all'))
 
   useEffect(() => {
     if (find) {
@@ -93,7 +93,7 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
         if (!item) {
           const status = zones.filter(({ live }) => live?.active_alert_count).length
           return <tr role="row" className="house-row" key={`house-${house.id}`}><th role="rowheader" scope="row">
-            <Link href={linkToFarm(linkFromCatalog(`/greenhouses/${house.id}`, returnSearch), farm.id, demo)} className="catalog-link"><Warehouse size={18} /><strong>{house.name}</strong><ArrowUpRight size={13} /></Link>
+            <Link href={linkToFarm(linkFromCatalog(`/greenhouses/${house.id}`, returnSearch), farm.id)} className="catalog-link"><Warehouse size={18} /><strong>{house.name}</strong><ArrowUpRight size={13} /></Link>
             <small>{farm.name} · Теплица</small>
           </th><td role="cell">{zones.filter(({ zone }) => zone.active_planting_id !== null).length} из {zones.length} зон занято</td>
           <td role="cell">{number(zones.reduce((total, { zone }) => total + zone.area_m2, 0))} м² зон</td>
@@ -104,7 +104,7 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
         const sim = dashboard?.simulation ?? (dashboard && 'farm_simulations' in dashboard ? dashboard.farm_simulations[farm.id] : undefined)
         const timing = planting ? plantingTiming(planting, sim?.simulated_at) : undefined
         return <tr role="row" key={`zone-${zone.id}`}><th role="rowheader" scope="row">
-          <Link href={linkToFarm(linkFromCatalog(`/zones/${zone.id}`, returnSearch), farm.id, demo)} className="catalog-link"><ArrowDownRight size={16} /><strong>{zone.name}</strong></Link>
+          <Link href={linkToFarm(linkFromCatalog(`/zones/${zone.id}`, returnSearch), farm.id)} className="catalog-link"><ArrowDownRight size={16} /><strong>{zone.name}</strong></Link>
           <small>{houseId ? 'Зона' : `Зона · ${farm.name} / ${house.name}`} · {number(zone.area_m2)} м²</small>
         </th><td role="cell">{planting ? <><strong>{planting.crop_name}</strong><small>{planting.quantity} раст. · План {number(planting.expected_kg)} кг</small></> : zone.active_planting_id !== null ? 'Нет данных о культуре' : <span className="muted">Свободна</span>}</td>
         <td role="cell">{planting ? <div className="crop-timing">
@@ -126,8 +126,9 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
   const reset = <button className="button compact" onClick={() => setFilter({ q: '', type: '', house: '', crop: '', state: '' })}>Сбросить фильтры</button>
 
   return <>
-    {houseId && <nav className="breadcrumbs" aria-label="Расположение"><Link href={catalogReturn(search)}>Теплицы и зоны</Link><ChevronRight size={15} />{selected && <><Link href={linkToFarm('/farm', selected.farm.id, demo)}>{selected.farm.name}</Link><ChevronRight size={15} /></>}<span>{selected?.house.name ?? 'Теплица'}</span></nav>}
-    {tab === 'catalog' && <PageTitle title={houseId ? selected?.house.name ?? 'Теплица' : 'Теплицы и зоны'}>
+    {houseId && <nav className="breadcrumbs" aria-label="Расположение"><Link href={catalogReturn(search)}>Теплицы и зоны</Link><ChevronRight size={15} />{selected && <><Link href={linkToFarm('/farm', selected.farm.id)}>{selected.farm.name}</Link><ChevronRight size={15} /></>}<span>{selected?.house.name ?? 'Теплица'}</span></nav>}
+    {tab === 'catalog' && <PageTitle title={houseId ? selected?.house.name ?? 'Теплица' : 'Теплицы и зоны'}
+      description={allFarms ? 'Все фермы' : farms[0]?.name}>
       {!allFarms && !houseId && <button className="button primary" disabled={!farms.length} onClick={() => setLayout({})}><Plus size={18} />Добавить теплицу</button>}
       {!allFarms && selected && <button className="button primary" onClick={() => setLayout({ house: selected.house })}><Pencil size={16} />Редактировать план</button>}
       {!allFarms && (!houseId || selected) && createZone}
@@ -185,7 +186,9 @@ export function FarmPage({ farms, allFarms, demo, houseId, dashboard, dashboardE
         </div>
         <div className="row"><ListFilter size={16} /><output aria-live="polite">Совпадений: {results.length}</output></div>
       </div>
-      {loading ? <Loading /> : results.length ? renderRows(visible) : <div className="catalog-empty"><Empty title="Ничего не найдено" />{reset}</div>}
+      {loading ? <Loading /> : !index.length
+        ? <Empty title="Теплиц пока нет" detail={allFarms ? 'Выберите ферму, чтобы добавить теплицу.' : 'Добавьте теплицу и задайте площадь её зон.'} />
+        : results.length ? renderRows(visible) : <div className="catalog-empty"><Empty title="Ничего не найдено" />{reset}</div>}
       <Pagination offset={offset} limit={perPage} total={results.length} onChange={(next) => changeSearch({ page: String(next / perPage + 1) }, true)} />
     </Panel>}
     {layout && <GreenhouseEditor house={layout.house} close={() => setLayout(undefined)} onSaved={(house) => {

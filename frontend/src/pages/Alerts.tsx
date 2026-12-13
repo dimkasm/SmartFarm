@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { endpoint, isDemo, mutate, request } from '../api/client'
+import { endpoint, mutate, request } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
 import type { Alert, Farm, Page, ZoneOverview } from '../api/types'
 import { Empty, Field, Link, Loading, Notice, PageTitle, Pagination, Panel } from '../components/ui'
@@ -22,8 +22,8 @@ async function findEvent(path: string, init?: RequestInit): Promise<Alert | null
   }
 }
 
-export function Alerts({ zones, farms, demo, query, refreshOverview }: {
-  zones: ZoneOverview[]; farms: Farm[]; demo: boolean; query: URLSearchParams; refreshOverview: () => void
+export function Alerts({ zones, farms, allFarms, query, refreshOverview }: {
+  zones: ZoneOverview[]; farms: Farm[]; allFarms: boolean; query: URLSearchParams; refreshOverview: () => void
 }) {
   const [filter, setFilter] = useState<'active' | 'history'>('active')
   const [zoneId, setZoneId] = useState(query.get('zone') ?? '')
@@ -34,7 +34,6 @@ export function Alerts({ zones, farms, demo, query, refreshOverview }: {
   const eventId = query.get('event')
   const event = useResource<Alert | null>(eventId ? endpoint('/alerts', { event: eventId, zone: query.get('zone') ?? undefined }) : null, undefined, findEvent)
   const action = useAction()
-  const allFarms = isDemo && farms.length > 1
 
   function zoneLabel(zone: ZoneOverview) {
     return zonePath(zone, allFarms ? farmName(farms, zone.id) : undefined)
@@ -58,7 +57,7 @@ export function Alerts({ zones, farms, demo, query, refreshOverview }: {
         <div><strong>{alertNames[event.data.code]}</strong><p>{farms.find((farm) => farm.id === event.data?.farm_id)?.name ?? 'Ферма'} · {timestamp(event.data.opened_at)} · {alertStatus[event.data.status]}</p></div>
         {event.data.status === 'OPEN' && (!allFarms
           ? <button className="button compact" disabled={action.pending} onClick={() => void acknowledge(event.data!.id)}><Check size={15} />Подтвердить</button>
-          : <Link className="button compact" href={linkToFarm(`/alerts?event=${event.data.id}&zone=farm`, event.data.farm_id, demo)}>Открыть на ферме</Link>)}
+          : <Link className="button compact" href={linkToFarm(`/alerts?event=${event.data.id}&zone=${event.data.zone_id ?? 'farm'}`, event.data.farm_id)}>Открыть на ферме</Link>)}
       </div>}
     </Panel>}
     <div className="filter-bar">
@@ -84,7 +83,7 @@ export function Alerts({ zones, farms, demo, query, refreshOverview }: {
               return <tr key={alert.id} data-selected={String(alert.id) === eventId}>
               <th scope="row"><strong>{alertNames[alert.code]}</strong><small className={`event-severity ${alert.severity === 'CRITICAL' ? 'critical' : ''}`}>{alert.severity === 'CRITICAL' ? 'Критично' : 'Предупреждение'}</small>{reading && <small className="event-severity">{reading}</small>}</th>
               <td>{alert.zone_id === null ? farms.find((farm) => farm.id === alert.farm_id)?.name ?? 'Ферма'
-                : <Link className="inline-link" href={linkToFarm(`/zones/${alert.zone_id}?event=${alert.id}`, alert.farm_id, demo)}>{zone ? zoneLabel(zone) : `Зона ${alert.zone_id}`}</Link>}</td>
+                : <Link className="inline-link" href={linkToFarm(`/zones/${alert.zone_id}?event=${alert.id}`, alert.farm_id)}>{zone ? zoneLabel(zone) : `Зона ${alert.zone_id}`}</Link>}</td>
               <td><time dateTime={alert.opened_at}>{timestamp(alert.opened_at)}</time></td>
               <td><span className="event-status" data-status={alert.status}>{alertStatus[alert.status]}</span>{alert.resolved_at && <small className="resolved-time">{timestamp(alert.resolved_at)}</small>}</td>
               <td className="event-action">{alert.status === 'OPEN' && !allFarms && String(alert.id) !== eventId && <button className="button compact" disabled={action.pending} onClick={() => void acknowledge(alert.id)}><Check size={15} aria-hidden="true" />Подтвердить</button>}</td>

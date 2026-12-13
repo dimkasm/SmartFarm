@@ -29,15 +29,15 @@ export function paginated<T>(records: T[], search: URLSearchParams) {
   return json({ items: records.slice(offset, offset + limit), total: records.length })
 }
 
-export function createDemoFarm(farmId: number, name: string) {
+export function createDemoFarm(farmId: number, name: string, populated = true) {
   const crops: Crop[] = [
     { id: 1, name: 'Томаты', crop_type: 'Томаты', growth_days: 90, yield_kg_m2: 3, moisture_min: 55, moisture_target: 65, moisture_max: 75, temp_min: 20, temp_target: 25, temp_max: 28 },
     { id: 2, name: 'Огурцы', crop_type: 'Огурцы', growth_days: 60, yield_kg_m2: 4, moisture_min: 60, moisture_target: 72, moisture_max: 85, temp_min: 21, temp_target: 26, temp_max: 30 },
     { id: 3, name: 'Салат', crop_type: 'Салат', growth_days: 35, yield_kg_m2: 2, moisture_min: 50, moisture_target: 65, moisture_max: 80, temp_min: 15, temp_target: 20, temp_max: 24 },
   ]
   const sim: SimState = { simulated_at: t0, mode: 'PAUSED', pending_step: false, tick_no: 0, heartbeat_at: null, worker_alive: true }
-  const resources: Resources = { water_l: farmId === 1 ? 180 : 240, water_price_per_l: 0.1, energy_price_per_kwh: 5 }
-  const greenhouses = Array.from({ length: 10 }, (_, index) => ({
+  const resources: Resources = { water_l: populated ? (farmId === 1 ? 180 : 240) : 0, water_price_per_l: 0.1, energy_price_per_kwh: 5 }
+  const greenhouses = Array.from({ length: populated ? 10 : 0 }, (_, index) => ({
     id: farmId * 100 + index + 1,
     name: `Теплица ${String(index + 1).padStart(2, '0')}`,
     area_m2: null as number | null,
@@ -70,10 +70,10 @@ export function createDemoFarm(farmId: number, name: string) {
   const plantingRecords: Planting[] = []
   const harvests: Harvest[] = []
   const readings: (Reading & { zone: number; planting: Planting | null })[] = []
-  const movements: Movement[] = [{
+  const movements: Movement[] = populated ? [{
     id: 1, kind: 'WATER_L', direction: 'REFILL', quantity: resources.water_l, unit_price: 0.1,
     occurred_at: t0, run_id: null, zone_id: null, operation_key: 'seed-water',
-  }]
+  }] : []
   const runtime: { zone: number; kind: Equipment['kind']; start: string; end: string }[] = []
   const alerts: Alert[] = []
   const appliedScenarios = new Map<number, Scenario>()
@@ -143,20 +143,22 @@ export function createDemoFarm(farmId: number, name: string) {
   function updateAlertCounts() {
     for (const zone of zones) zone.active_alert_count = alerts.filter((alert) => alert.zone_id === zone.id && alert.status !== 'RESOLVED').length
   }
-  const overheated = zones[farmId === 1 ? 3 : 6]
-  overheated.sensors[0].value = 34.8
-  conditions.get(overheated.id)!.temperature = 34.8
-  readings.find((reading) => reading.sensor_id === overheated.sensors[0].id && reading.measured_at === t0)!.value = 34.8
-  syncAlert(overheated.id, 'HIGH_TEMP', true, t0)
-  const offline = zones[farmId === 1 ? 8 : 9]
-  offline.scenario = 'SENSOR_OFFLINE'
-  offline.sensors[1].status = 'OFFLINE'
-  offline.sensors[1].is_stale = true
-  offline.sensors[1].measured_at = addTime(t0, -60)
-  const latestOffline = readings.findIndex((reading) => reading.sensor_id === offline.sensors[1].id && reading.measured_at === t0)
-  readings.splice(latestOffline, 1)
-  offline.sensors[1].value = readings.find((reading) => reading.sensor_id === offline.sensors[1].id && reading.measured_at === offline.sensors[1].measured_at)!.value
-  syncAlert(offline.id, 'SENSOR_OFFLINE_MOISTURE', true, addTime(t0, -20))
+  if (populated) {
+    const overheated = zones[farmId === 1 ? 3 : 6]
+    overheated.sensors[0].value = 34.8
+    conditions.get(overheated.id)!.temperature = 34.8
+    readings.find((reading) => reading.sensor_id === overheated.sensors[0].id && reading.measured_at === t0)!.value = 34.8
+    syncAlert(overheated.id, 'HIGH_TEMP', true, t0)
+    const offline = zones[farmId === 1 ? 8 : 9]
+    offline.scenario = 'SENSOR_OFFLINE'
+    offline.sensors[1].status = 'OFFLINE'
+    offline.sensors[1].is_stale = true
+    offline.sensors[1].measured_at = addTime(t0, -60)
+    const latestOffline = readings.findIndex((reading) => reading.sensor_id === offline.sensors[1].id && reading.measured_at === t0)
+    readings.splice(latestOffline, 1)
+    offline.sensors[1].value = readings.find((reading) => reading.sensor_id === offline.sensors[1].id && reading.measured_at === offline.sensors[1].measured_at)!.value
+    syncAlert(offline.id, 'SENSOR_OFFLINE_MOISTURE', true, addTime(t0, -20))
+  }
   if (farmId === 2) {
     movements.push({ id: nextId(), kind: 'WATER_L', direction: 'USE', quantity: resources.water_l,
       unit_price: resources.water_price_per_l, occurred_at: addTime(t0, -5), run_id: null, zone_id: null, operation_key: 'seed-use' })
@@ -576,5 +578,5 @@ export function createDemoFarm(farmId: number, name: string) {
     return missing()
   }
 
-  return { id: farmId, catalog, sim, resources, zones, alerts, advance, handle }
+  return { id: farmId, catalog, rename: (value: string) => { name = value }, sim, resources, zones, alerts, advance, handle }
 }

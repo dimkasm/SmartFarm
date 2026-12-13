@@ -1,15 +1,14 @@
-import { ChevronDown, CircleUserRound, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, Warehouse, X } from 'lucide-react'
+import { Check, CircleUserRound, Layers2, MapPinned, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Farm } from '../api/types'
-import { changeSearch } from '../navigation'
 import { linkToFarm, sections } from '../workspaceRoutes'
 import { isBoolean, usePreference } from '../preferences'
 import { Link } from './ui'
 
 type ObjectLink = { id: number; zone: string; house: string; farm: Farm }
 
-export function WorkspaceNav({ path, current, farms, demo, active, starred, recent, username }: {
-  path: string; current: string; farms: Farm[]; demo: boolean; active?: number; starred: number[]; recent: number[]; username: string
+export function WorkspaceNav({ path, current, farms, scope, active, starred, recent, username }: {
+  path: string; current: string; farms: Farm[]; scope: string; active?: number; starred: number[]; recent: number[]; username: string
 }) {
   const [collapsed, setCollapsed] = usePreference('smartfarm.nav.collapsed', false, isBoolean)
   const [mobilePath, setMobilePath] = useState<string>()
@@ -17,10 +16,11 @@ export function WorkspaceNav({ path, current, farms, demo, active, starred, rece
   const desktopLabel = collapsed ? 'Развернуть панель' : 'Свернуть панель'
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLDivElement>(null)
+  const farmOptions = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!mobileOpen) return
-    drawer.current?.querySelector<HTMLElement>('a')?.focus()
+    drawer.current?.querySelector<HTMLElement>('nav a')?.focus()
     function close(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setMobilePath(undefined)
@@ -41,7 +41,7 @@ export function WorkspaceNav({ path, current, farms, demo, active, starred, rece
     if (!items.length) return null
     return <section className="nav-shortcuts" aria-label={title}>
       <h2>{title}</h2>
-      {items.map(({ id, zone, house, farm }) => <Link key={id} href={linkToFarm(`/zones/${id}`, farm.id, demo)} aria-current={path === `/zones/${id}` ? 'page' : undefined}>
+      {items.map(({ id, zone, house, farm }) => <Link key={id} href={linkToFarm(`/zones/${id}`, farm.id)} aria-current={path === `/zones/${id}` ? 'page' : undefined}>
         <span>{zone}</span><small>{farm.name} / {house}</small>
       </Link>)}
     </section>
@@ -55,6 +55,31 @@ export function WorkspaceNav({ path, current, farms, demo, active, starred, rece
     </div>
     <div className="nav-drawer" id="smartfarm-nav" ref={drawer}>
       <div className="nav-links">
+        <button className="nav-command nav-farm-expand" type="button" aria-label="Выбрать ферму" title="Выбрать ферму"
+          onClick={() => {
+            setCollapsed(false)
+            requestAnimationFrame(() => {
+              const options = farmOptions.current
+              const first = options?.querySelector<HTMLElement>('[aria-current]') ?? options?.querySelector('a')
+              first?.focus()
+            })
+          }}><MapPinned size={20} aria-hidden="true" /></button>
+        <div className="nav-farm-options" role="group" aria-label="Рабочая ферма" ref={farmOptions}>
+          <h2>Рабочая ферма</h2>
+          <div className="nav-farm-list">
+            {[{ id: 'all', name: 'Все фермы' }, ...farms.map((farm) => ({ id: String(farm.id), name: farm.name }))].map(({ id, name }) => {
+              const selected = id === scope
+              const Icon = id === 'all' ? Layers2 : MapPinned
+              return <Link key={id} href={farmSwitchHref(path, id)} aria-current={selected ? 'true' : undefined} title={name}
+                onClick={() => {
+                  if (mobileOpen) mobileToggle.current?.focus()
+                  setMobilePath(undefined)
+                }}>
+                <Icon size={16} aria-hidden="true" /><span>{name}</span>{selected && <Check size={15} aria-hidden="true" />}
+              </Link>
+            })}
+          </div>
+        </div>
         <nav aria-label="Разделы SmartFarm">
           {sections.map(({ path: href, label, Icon }) => <Link key={href} href={href}
             onClick={() => setMobilePath(undefined)} title={label} aria-label={href === '/alerts' && active ? `События, активных: ${active}` : label} aria-current={current === href ? 'page' : undefined}>
@@ -82,25 +107,21 @@ export function WorkspaceNav({ path, current, farms, demo, active, starred, rece
   </aside>
 }
 
-export function FarmSelector({ farms, scope, demo }: { farms: Farm[]; scope: string; demo: boolean }) {
-  if (!demo) return farms[0] ? <Link className="farm-context" href="/farm"><Warehouse size={18} />{farms[0].name}</Link> : null
-  return <label className="farm-context farm-context-select">
-    <Warehouse size={18} /><span className="sr-only">Рабочая ферма</span>
-    <select value={scope} onChange={(event) => {
-      const current = location.pathname
-      const isObject = /^\/(?:zones|greenhouses)\//.test(current)
-      changeSearch({ farm: event.target.value, house: '', page: '', event: '', zone: '', from: '', tab: '' }, false, isObject ? '/farm' : current)
-    }}>
-      <option value="all">Все фермы</option>
-      {farms.map((farm) => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
-    </select>
-    <ChevronDown size={13} className="farm-chevron" />
-  </label>
+function farmSwitchHref(path: string, farm: string) {
+  if (/^\/(?:zones|greenhouses)\//.test(path)) return `/farm?farm=${farm}`
+  if (path.startsWith('/farms/')) return farm === 'all' ? '/farms?farm=all' : linkToFarm(`/farms/${farm}`, Number(farm))
+  const search = new URLSearchParams(location.search)
+  for (const key of ['house', 'page', 'event', 'zone', 'from', 'tab', 'crop', 'cropType']) search.delete(key)
+  search.set('farm', farm)
+  return `${path}?${search}`
 }
 
-export function WorkspaceBar({ farms, scope, demo }: { farms: Farm[]; scope: string; demo: boolean }) {
+export function WorkspaceBar({ farmName, demo }: { farmName?: string; demo: boolean }) {
   return <header className="workspace-bar">
-    <div className="row"><FarmSelector farms={farms} scope={scope} demo={demo} />{demo && <span className="demo-label">Данные демо</span>}</div>
-    <Link href="/farm?find=1" className="button plain workspace-search"><Search size={17} />Найти теплицу или зону</Link>
+    <div className="row workspace-context">
+      {farmName && <span className="farm-context"><MapPinned size={17} aria-hidden="true" /><span>{farmName}</span></span>}
+      {demo && <span className="demo-label">Данные демо</span>}
+    </div>
+    <Link href="/farm?find=1" className="button plain workspace-search" aria-label="Найти теплицу или зону"><Search size={17} /><span>Найти теплицу или зону</span></Link>
   </header>
 }

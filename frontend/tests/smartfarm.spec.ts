@@ -41,7 +41,7 @@ async function intercept(page: Page, handle: (route: Route, url: URL) => Promise
     const response = handle(route, url)
     if (response) return response
     if (url.pathname === '/api/v1/dashboard') return route.fulfill({ json: dashboard })
-    if (url.pathname === '/api/v1/farm') return route.fulfill({ json: { id: 1, name: 'Ферма браузерных тестов', greenhouses: [] } })
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [{ id: 1, name: 'Ферма браузерных тестов', greenhouses: [] }] } })
     if (url.pathname === '/api/v1/resources') return route.fulfill({ json: resources })
     if (url.pathname === '/api/v1/alerts' || url.pathname === '/api/v1/resources/movements') {
       return route.fulfill({ json: { items: [], total: 0 } })
@@ -520,7 +520,7 @@ test('T029: ошибка сохранения зоны оставляет имя
   let sequence = 0
   await intercept(page, (route, url) => {
     const req = route.request()
-    if (url.pathname === '/api/v1/farm') return route.fulfill({ json: { id: 1, name: 'Ферма', greenhouses: [{ id: 1, name: 'Теплица 1', zones }] } })
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [{ id: 1, name: 'Ферма', greenhouses: [{ id: 1, name: 'Теплица 1', zones }] }] } })
     if (url.pathname === '/api/v1/crops') return route.fulfill({ json: { items: [crop] } })
     if (url.pathname === '/api/v1/zones') {
       const draft = req.postDataJSON() as Pick<Zone, 'name' | 'area_m2' | 'greenhouse_id'>

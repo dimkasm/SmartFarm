@@ -12,8 +12,8 @@ import { alertNames, date, number, time, timestamp } from '../format'
 
 type DashboardResource = ReturnType<typeof useResource<WorkspaceDashboard>>
 
-export function Dashboard({ dashboard, farms, demo, allFarms }: {
-  dashboard: DashboardResource; farms: Farm[]; demo: boolean; allFarms: boolean
+export function Dashboard({ dashboard, farms, allFarms }: {
+  dashboard: DashboardResource; farms: Farm[]; allFarms: boolean
 }) {
   const { data, error, loading, refresh, update } = dashboard
   const actions = useAction()
@@ -44,7 +44,7 @@ export function Dashboard({ dashboard, farms, demo, allFarms }: {
     .sort(orderAlerts).slice(0, 6)
 
   return <>
-    <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} />
+    <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} description={allFarms ? undefined : farms[0]?.name} />
     <Notice message={error} stale={!!data} retry={refresh} />
     <Notice message={actions.error} />
     {loading && <Loading />}
@@ -61,11 +61,11 @@ export function Dashboard({ dashboard, farms, demo, allFarms }: {
           </button>
         </div>
       </section> : <section className="simulation-bar" aria-label="Симуляция"><div className="simulation-clock"><div className="workspace-icon"><Clock3 size={20} /></div><div><strong>Симуляция</strong><small>Выберите ферму, чтобы управлять её модельным временем</small></div></div>
-        <div className="row simulation-actions">{farms.map((farm) => <Link className="button" key={farm.id} href={linkToFarm('/', farm.id, demo)}>{farm.name}</Link>)}</div>
+        <div className="row simulation-actions">{farms.map((farm) => <Link className="button" key={farm.id} href={linkToFarm('/', farm.id)}>{farm.name}</Link>)}</div>
       </section>}
 
       <div className="ops-metrics">
-        {allFarms && <Metric Icon={LayoutGrid} label="Фермы" value={farms.length} href="/farm" />}
+        {allFarms && <Metric Icon={LayoutGrid} label="Фермы" value={farms.length} href="/farms" />}
         <Metric Icon={Warehouse} label="Теплицы" value={index.length} href="/farm?type=houses" />
         <Metric Icon={Sprout} label="Зоны с посадками" value={zones.filter((zone) => zone.planting).length} unit={`из ${zones.length}`} href="/farm?type=zones&state=planted" />
         <Metric Icon={Bell} label="Активные события" value={data.active_alert_count} unit={critical.data?.total ? `критичных: ${critical.data.total}` : undefined} href="/alerts" />
@@ -84,13 +84,13 @@ export function Dashboard({ dashboard, farms, demo, allFarms }: {
               const activeClock = data && 'farm_simulations' in data ? data.farm_simulations[farm.id] : undefined
               return <section className="farm-board" key={farm.id} aria-label={farm.name}>
                 {allFarms && <div className="farm-board-head">
-                  <div><h3><Link href={linkToFarm('/farm', farm.id, demo)}>{farm.name}<ArrowUpRight size={15} /></Link></h3>
+                  <div><h3><Link href={linkToFarm('/farm', farm.id)}>{farm.name}<ArrowUpRight size={15} /></Link></h3>
                     <small>Теплиц: {entries.length} · Зон: {entries.reduce((total, entry) => total + entry.zones.length, 0)}</small></div>
                   <div className="row">{activeClock && <small>{time(activeClock.simulated_at)} · {activeClock.mode === 'RUNNING' ? 'Идёт' : 'Пауза'}</small>}
                     {counts && <><Badge tone={counts.CRITICAL ? 'bad' : 'default'}>Критичных: {counts.CRITICAL}</Badge><Badge tone={counts.WARNING ? 'warn' : 'default'}>Предупреждений: {counts.WARNING}</Badge></>}
                   </div>
                 </div>}
-                {entries.length ? <div className={view === 'map' ? 'house-map' : 'house-list'} data-featured={entries.length <= 4}>{entries.map((entry) => <HouseTile key={entry.house.id} entry={entry} demo={demo} />)}</div>
+                {entries.length ? <div className={view === 'map' ? 'house-map' : 'house-list'} data-featured={entries.length <= 4}>{entries.map((entry) => <HouseTile key={entry.house.id} entry={entry} />)}</div>
                   : <Empty title="На ферме пока нет теплиц" />}
               </section>
             })}
@@ -110,7 +110,7 @@ export function Dashboard({ dashboard, farms, demo, allFarms }: {
               const context = farm?.name ?? (zone ? farmName(farms, zone.id) : undefined)
               const href = alert.zone_id === null ? `/alerts?event=${alert.id}&zone=farm` : `/zones/${alert.zone_id}?event=${alert.id}`
               const reading = alertReading(alert, zone)
-              return <Link key={alert.id} href={linkToFarm(href, alert.farm_id, demo)} className="attention-row" data-severity={alert.severity}>
+              return <Link key={alert.id} href={linkToFarm(href, alert.farm_id)} className="attention-row" data-severity={alert.severity}>
                 <span className="attention-level">{alert.severity === 'CRITICAL' ? 'Критично' : 'Предупреждение'}</span>
                 <strong>{alertNames[alert.code]}<ArrowUpRight size={15} /></strong>
                 <span>{zonePath(zone, context) || 'Ферма'}</span>
@@ -131,13 +131,13 @@ function Metric({ Icon, label, value, unit, href }: { Icon: typeof LayoutGrid; l
   </Link>
 }
 
-function HouseTile({ entry, demo }: { entry: HouseEntry; demo: boolean }) {
+function HouseTile({ entry }: { entry: HouseEntry }) {
   const { farm, house, zones } = entry
   const alerts = zones.reduce((total, { live }) => total + (live?.active_alert_count ?? 0), 0)
   const crops = [...new Set(zones.flatMap(({ live }) => live?.planting?.crop_name ?? []))]
   const planted = zones.filter(({ zone }) => zone.active_planting_id !== null).length
   const hasReadings = zones.some(({ live }) => live?.sensors.some((sensor) => !sensor.is_stale && sensor.value !== null))
-  return <Link className="house-tile" href={linkToFarm(`/greenhouses/${house.id}`, farm.id, demo)}>
+  return <Link className="house-tile" href={linkToFarm(`/greenhouses/${house.id}`, farm.id)}>
     <GreenhousePreview zones={zones} />
     <div className="house-tile-body">
       <strong>{house.name}<ArrowUpRight size={17} /></strong>

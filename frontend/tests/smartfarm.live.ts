@@ -7,7 +7,7 @@ test.beforeAll(async ({ request }) => {
 })
 
 test('REST защищает чтение и команды, health и прямые ссылки доступны без токена', async ({ request }) => {
-  for (const path of ['/greenhouses/2', '/appearance', '/profile']) {
+  for (const path of ['/farms', '/farms/1', '/greenhouses/2', '/appearance', '/profile']) {
     const shell = await request.get(path)
     expect(shell.status()).toBe(200)
     expect(shell.headers()['content-type']).toContain('text/html')
@@ -17,6 +17,7 @@ test('REST защищает чтение и команды, health и прямы
     expect(read.status()).toBe(401)
     expect(read.headers()['www-authenticate']).toMatch(/^Bearer\b/i)
     expect(await read.json()).toMatchObject({ error: { code: 'UNAUTHORIZED' } })
+    expect((await request.get('/api/v1/farms', { headers })).status()).toBe(401)
 
     // Невалидная посадка не изменит данные, даже если проверка доступа сломана.
     const action = await request.post('/api/v1/plantings', {
@@ -224,7 +225,7 @@ test('React: CRUD зон и культур, посадка и история д�
 })
 
 
-test('редактор сохраняет четыре зоны в существующей теплице через реальный API', async ({ page }) => {
+test('четыре зоны в теплице, создание и переключение ферм через реальный API', async ({ page }) => {
   test.skip(process.env.SMARTFARM_E2E_ALLOW_MUTATIONS !== '1', 'Запустите на отдельном проекте Compose с чистым seed.')
   await page.goto('/greenhouses/1')
   const { username, password } = credentials()
@@ -248,4 +249,40 @@ test('редактор сохраняет четыре зоны в сущест�
   await expect(floor.getByRole('button')).toHaveCount(4)
   await expect(floor.getByRole('button', { name: 'A', exact: true })).toContainText('25 м²')
   await expect(page.getByRole('complementary', { name: 'Выбранная зона' })).toContainText('Томаты')
+
+  await test.step('Создать, переименовать и переключить ферму на ширине 360 px', async () => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const menu = page.getByRole('button', { name: 'Открыть меню' })
+    const sidebar = page.getByRole('navigation', { name: 'Разделы SmartFarm' })
+    await menu.click()
+    await sidebar.getByRole('link', { name: 'Фермы', exact: true }).click()
+    await page.getByRole('button', { name: 'Добавить ферму' }).click()
+    await dialog.getByLabel('Название фермы').fill('Новая площадка')
+    await dialog.getByRole('button', { name: 'Создать ферму' }).click()
+    await expect(page.getByRole('heading', { name: 'Новая площадка' })).toBeVisible()
+    await page.getByRole('button', { name: 'Переименовать Новая площадка' }).click()
+    await dialog.getByLabel('Название фермы').fill('Тепличная долина')
+    await dialog.getByRole('button', { name: 'Сохранить' }).click()
+    await expect(dialog).toBeHidden()
+    await page.getByRole('searchbox', { name: 'Поиск по ферме или теплице' }).fill('ДОЛИНА')
+    await expect(page.getByRole('link', { name: 'Открыть SmartFarm' })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Открыть Тепличная долина' }).click()
+    await expect(page).toHaveURL(/\/farms\/\d+\?farm=\d+/)
+    await expect(page.getByRole('heading', { name: 'Тепличная долина' })).toBeVisible()
+    await expect(page.getByText('Теплиц пока нет')).toBeVisible()
+    await page.getByRole('link', { name: 'Каталог теплиц' }).click()
+    await expect(page.getByRole('link', { name: 'Теплица 1' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Добавить теплицу' })).toBeVisible()
+    await menu.click()
+    const farm = page.getByRole('group', { name: 'Рабочая ферма' })
+    await expect(farm.getByRole('link', { name: 'Тепличная долина' })).toHaveAttribute('aria-current', 'true')
+    await farm.getByRole('link', { name: 'SmartFarm', exact: true }).click()
+    await expect(page.getByRole('link', { name: 'Теплица 1', exact: true })).toBeVisible()
+    await menu.click()
+    await farm.getByRole('link', { name: 'Все фермы' }).click()
+    await expect(page).toHaveURL('/farm?farm=all')
+    await expect(page.getByRole('link', { name: 'Теплица 1', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Добавить теплицу' })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  })
 })
