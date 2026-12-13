@@ -33,7 +33,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Vite проксирует запросы к FastAPI на `127.0.0.1:8000`. Для другого сервера задайте `VITE_API_TARGET`. Чтобы открыть автономное демо, добавьте `VITE_DATA_SOURCE=demo` при запуске Vite. Для демо используется имя `operator` и пароль `demo`.
+Vite проксирует запросы к FastAPI на `127.0.0.1:8000`. Для другого сервера задайте `VITE_API_TARGET`. Чтобы открыть автономное демо, добавьте `VITE_DATA_SOURCE=demo` при запуске Vite. В этом режиме доступны две фермы и двадцать теплиц. Для демо используется имя `operator` и пароль `demo`. [Что требуется для поддержки нескольких ферм в API](docs/multifarm-api.md).
 
 ```sh
 npm --prefix frontend run lint
