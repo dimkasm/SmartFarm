@@ -1,6 +1,8 @@
-import { Check, CircleUserRound, Layers2, MapPinned, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, X } from 'lucide-react'
+import { Check, ChevronsUpDown, CircleUserRound, Layers2, MapPinned, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Farm } from '../api/types'
+import { searchMatches } from '../farmModel'
+import { currentLocation } from '../navigation'
 import { linkToFarm, sections } from '../workspaceRoutes'
 import { isBoolean, usePreference } from '../preferences'
 import { Link } from './ui'
@@ -16,13 +18,35 @@ export function WorkspaceNav({ path, current, farms, scope, active, starred, rec
   const desktopLabel = collapsed ? 'Развернуть панель' : 'Свернуть панель'
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLDivElement>(null)
-  const farmOptions = useRef<HTMLDivElement>(null)
+  const farmTrigger = useRef<HTMLButtonElement>(null)
+  const farmMenu = useRef<HTMLDivElement>(null)
+  const farmSearch = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const currentFarm = farms.find((farm) => String(farm.id) === scope)
+  const farmLabel = (scope === 'all' ? 'Все фермы' : currentFarm?.name) ?? 'Выбрать ферму'
+  const matches = farms.filter((farm) => searchMatches(query, farm.name))
+  const switchHref = (id: string) => id === scope ? currentLocation() : farmSwitchHref(path, id)
+
+  useEffect(() => {
+    const menu = farmMenu.current
+    function onToggle() {
+      if (!menu?.matches(':popover-open')) setQuery('')
+      else if (!matchMedia('(pointer: coarse)').matches) farmSearch.current?.focus()
+    }
+    menu?.addEventListener('toggle', onToggle)
+    return () => menu?.removeEventListener('toggle', onToggle)
+  }, [])
+
+  useEffect(() => {
+    farmMenu.current?.hidePopover?.()
+  }, [path, scope])
 
   useEffect(() => {
     if (!mobileOpen) return
     drawer.current?.querySelector<HTMLElement>('nav a')?.focus()
     function close(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      const menu = farmMenu.current
+      if (event.key === 'Escape' && !(menu?.hidePopover && menu.matches(':popover-open'))) {
         setMobilePath(undefined)
         mobileToggle.current?.focus()
       }
@@ -30,6 +54,12 @@ export function WorkspaceNav({ path, current, farms, scope, active, starred, rec
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
   }, [mobileOpen])
+
+  function chooseFarm() {
+    farmMenu.current?.hidePopover?.()
+    if (mobileOpen) mobileToggle.current?.focus()
+    setMobilePath(undefined)
+  }
 
   const index = new Map<number, ObjectLink>()
   for (const farm of farms) for (const house of farm.greenhouses) for (const zone of house.zones) {
@@ -51,33 +81,40 @@ export function WorkspaceNav({ path, current, farms, scope, active, starred, rec
     <div className="nav-brand">
       <Link href="/" className="wordmark" aria-label="SmartFarm"><span><Sprout size={24} strokeWidth={2} /></span><strong>SmartFarm</strong></Link>
       <button ref={mobileToggle} className="nav-toggle nav-mobile-toggle" type="button" aria-controls="smartfarm-nav" aria-expanded={mobileOpen} aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'}
-        onClick={() => setMobilePath(mobileOpen ? undefined : path)}>{mobileOpen ? <X size={21} /> : <Menu size={21} />}</button>
+        onClick={() => {
+          farmMenu.current?.hidePopover?.()
+          setMobilePath(mobileOpen ? undefined : path)
+        }}>{mobileOpen ? <X size={21} /> : <Menu size={21} />}</button>
     </div>
     <div className="nav-drawer" id="smartfarm-nav" ref={drawer}>
       <div className="nav-links">
-        <button className="nav-command nav-farm-expand" type="button" aria-label="Выбрать ферму" title="Выбрать ферму"
-          onClick={() => {
-            setCollapsed(false)
-            requestAnimationFrame(() => {
-              const options = farmOptions.current
-              const first = options?.querySelector<HTMLElement>('[aria-current]') ?? options?.querySelector('a')
-              first?.focus()
-            })
-          }}><MapPinned size={20} aria-hidden="true" /></button>
-        <div className="nav-farm-options" role="group" aria-label="Рабочая ферма" ref={farmOptions}>
-          <h2>Рабочая ферма</h2>
+        <button ref={farmTrigger} className="farm-switcher-trigger" type="button" popoverTarget="workspace-farms" aria-label={`Выбрать ферму · ${farmLabel}`}>
+          <span className="farm-switcher-icon" aria-hidden="true">{scope === 'all' ? <Layers2 size={17} /> : <MapPinned size={17} />}</span>
+          <span className="farm-switcher-label"><small>Рабочая ферма</small><strong>{farmLabel}</strong></span>
+          <ChevronsUpDown className="farm-switcher-chevron" size={15} aria-hidden="true" />
+        </button>
+        <div id="workspace-farms" className="farm-switcher-menu" popover="auto" role="group" aria-label="Рабочая ферма" ref={farmMenu}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            event.preventDefault()
+            event.stopPropagation()
+            farmMenu.current?.hidePopover()
+            farmTrigger.current?.focus()
+          }}>
+          <span className="catalog-search farm-switcher-search"><Search size={16} aria-hidden="true" />
+            <input ref={farmSearch} type="search" aria-label="Найти ферму" placeholder="Найти ферму" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </span>
+          <Link className="farm-switcher-all" href={switchHref('all')} aria-current={scope === 'all' ? 'true' : undefined} onClick={chooseFarm}>
+            <span><Layers2 size={16} aria-hidden="true" />Все фермы</span>{scope === 'all' && <Check size={16} aria-hidden="true" />}
+          </Link>
           <div className="nav-farm-list">
-            {[{ id: 'all', name: 'Все фермы' }, ...farms.map((farm) => ({ id: String(farm.id), name: farm.name }))].map(({ id, name }) => {
-              const selected = id === scope
-              const Icon = id === 'all' ? Layers2 : MapPinned
-              return <Link key={id} href={farmSwitchHref(path, id)} aria-current={selected ? 'true' : undefined} title={name}
-                onClick={() => {
-                  if (mobileOpen) mobileToggle.current?.focus()
-                  setMobilePath(undefined)
-                }}>
-                <Icon size={16} aria-hidden="true" /><span>{name}</span>{selected && <Check size={15} aria-hidden="true" />}
+            {matches.map(({ id, name }) => {
+              const selected = String(id) === scope
+              return <Link key={id} href={switchHref(String(id))} aria-current={selected ? 'true' : undefined} onClick={chooseFarm}>
+                <span>{name}</span>{selected && <Check size={16} aria-hidden="true" />}
               </Link>
             })}
+            {!matches.length && <p className="farm-switcher-empty" role="status">{query.trim() ? 'Фермы не найдены' : 'Ферм пока нет'}</p>}
           </div>
         </div>
         <nav aria-label="Разделы SmartFarm">
