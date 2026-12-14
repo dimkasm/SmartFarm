@@ -83,7 +83,30 @@ tfoot { background: var(--surface-muted); font-weight: 650; }
 .field { min-width: 0; display: grid; gap: 4px; }
 .field > span, .field > label { color: var(--muted); font-size: 12px; font-weight: 650; }
 input, select { min-width: 0; width: 100%; min-height: 43px; padding: 7px 11px; background: var(--surface-subtle); color: var(--ink); border: 1px solid var(--control-line); border-radius: var(--control-radius); }
-input[type=datetime-local] { font-size: 12px; }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select, ::picker(select) { appearance: base-select; }
+  select { min-height: 44px; align-items: center; gap: 8px; }
+  select::picker-icon {
+    content: ""; color: var(--muted); width: 7px; height: 7px; flex: 0 0 7px;
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg);
+  }
+  select:open { border-color: var(--green); }
+  select:open::picker-icon { transform: translateY(2px) rotate(225deg); }
+  ::picker(select) {
+    margin-block: 4px; max-inline-size: calc(100vw - 20px); max-block-size: min(320px, 60dvh);
+    padding: 4px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--control-line); border-radius: 12px;
+    box-shadow: 0 4px 10px var(--glass-shadow), 0 12px 24px var(--glass-shadow);
+  }
+  select option { align-items: center; gap: 12px; padding: 8px 10px; min-height: 44px; border-radius: 8px; white-space: normal; }
+  select option:checked { color: var(--green); background: var(--accent-soft); font-weight: 650; }
+  select option:hover:not(:disabled) { background: var(--surface-hover); }
+  select option:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+  select option:disabled { color: var(--muted); }
+  select option::checkmark { order: 1; margin-inline-start: auto; color: var(--green); }
+  select optgroup { color: var(--muted); }
+  select optgroup option:not(:checked) { color: var(--ink); }
+}
 .filters { margin: 2px 0 13px; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
 .filters .field { flex: 0 1 173px; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -92,6 +115,37 @@ dialog::backdrop { background: rgb(8 15 13 / 60%); }
 .dialog-content { padding: 21px; }
 .dialog-content h2 { font-size: 23px; margin-bottom: 13px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.filters .date-time-field { flex-basis: 185px; }
+.date-time-control { position: relative; }
+.date-time-control input { min-height: 44px; padding-inline-end: 44px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.date-time-trigger {
+  position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 44px;
+  background: transparent; color: var(--green); border: 1px solid transparent; border-radius: var(--control-radius);
+}
+.date-time-trigger:hover { background: var(--surface-hover); }
+.date-time-trigger:focus-visible { outline-offset: -3px; }
+dialog.period-calendar { width: min(380px, calc(100% - 24px)); }
+.period-calendar .dialog-content { padding: clamp(12px, 4vw, 20px); }
+.calendar-month { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-bottom: 6px; text-align: center; }
+.calendar-month .icon-button { min-height: 44px; width: 44px; }
+.calendar-month strong { color: var(--ink); text-transform: capitalize; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.calendar-grid small { padding-block: 5px; }
+.calendar-grid button {
+  min-height: 42px; min-width: 0; padding: 0; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.calendar-grid button[data-other-month=true] { color: var(--muted); }
+.calendar-grid button:hover:not(:disabled) { background: var(--surface-hover); }
+.calendar-grid button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+.calendar-grid button[aria-pressed=true]:hover { background: var(--accent-hover); }
+.calendar-grid button:focus-visible { outline-offset: -2px; }
+.calendar-grid button[aria-pressed=true]:focus-visible { outline-color: var(--on-accent); outline-offset: -3px; }
+.calendar-footer { display: flex; align-items: end; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.calendar-footer .field { flex: 0 1 78px; }
+.calendar-footer input { min-height: 44px; font-variant-numeric: tabular-nums; }
+.calendar-footer input[aria-invalid=true] { border-color: var(--bad-ink); }
+.calendar-actions { justify-content: flex-end; }
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--green); text-decoration: none; font-size: 12px; margin-bottom: 8px; font-weight: 650; }
 .sensor-grid,.equipment-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .sensor,.equipment { border: 1px solid var(--line); border-radius: 9px; padding: 12px; min-width: 0; }
@@ -167,10 +221,15 @@ dialog::backdrop { background: rgb(8 15 13 / 60%); }
   .zone-arrow { grid-column: 4; grid-row: 1; }
   .two,.sensor-grid,.equipment-grid { grid-template-columns: 1fr; }
   .report-period .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
-  .report-period .filters input[type=datetime-local] { padding-inline: 5px; }
   .report-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 13px; }
   .report-strip div:nth-child(3) { border: 0; padding-left: 0; }
   .button.compact, .icon-button { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .report-period .filters .date-time-field { grid-column: 1 / -1; }
+  .filters .date-time-field { flex-basis: 100%; }
+  .date-time-control input, .calendar-footer input { font-size: 16px; }
+  .calendar-actions .button { padding-inline: 9px; }
 }
 .check-filter { display: flex; align-items: center; gap: 7px; width: fit-content; min-height: 44px; margin-top: 6px; cursor: pointer; color: var(--muted); font-size: 13px; }
 .check-filter input { min-height: 0; width: 16px; height: 16px; accent-color: var(--green); }

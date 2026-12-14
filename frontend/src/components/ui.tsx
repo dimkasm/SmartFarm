@@ -1,6 +1,6 @@
 import { AlertCircle, ArrowRight, Inbox, RotateCw } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react'
 
 import { navigate, scopedHref } from '../navigation'
 
@@ -46,13 +46,16 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>
 }
 
-export function Dialog({ title, close, children, className }: { title: string; close: () => void; children: ReactNode; className?: string }) {
+export function Dialog({ title, close, children, className, initialFocus }: {
+  title: string; close: () => void; children: ReactNode; className?: string; initialFocus?: RefObject<HTMLElement | null>
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
+    initialFocus?.current?.focus()
     return () => { if (dialog?.open) dialog.close() }
-  }, [])
+  }, [initialFocus])
 
   return <dialog ref={ref} className={className} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
     <div className="dialog-content"><h2>{title}</h2>{children}</div>

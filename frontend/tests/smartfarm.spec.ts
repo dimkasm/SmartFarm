@@ -147,8 +147,8 @@ test('E12: контрольные числа, взвешенный итог и �
   })
 
   await openAsOperator(page, '/reports')
-  await page.getByLabel('Начало периода').fill('2026-01-01T13:00')
-  await page.getByLabel('Конец периода').fill('2026-01-01T13:30')
+  await page.getByLabel('Начало периода', { exact: true }).fill('01.01.2026, 13:00')
+  await page.getByLabel('Конец периода', { exact: true }).fill('01.01.2026, 13:30')
   const query = page.waitForRequest((request) => {
     const url = new URL(request.url())
     return url.pathname === '/api/v1/reports/zones' && url.searchParams.get('from') === '2026-01-01T10:00:00.000Z'
@@ -194,17 +194,17 @@ test('фильтр периода следует за модельным вре�
   })
 
   await openAsOperator(page, '/reports')
-  const start = page.getByLabel('Начало периода')
-  const end = page.getByLabel('Конец периода')
-  await expect(end).toHaveValue('2026-01-01T13:31')
+  const start = page.getByLabel('Начало периода', { exact: true })
+  const end = page.getByLabel('Конец периода', { exact: true })
+  await expect(end).toHaveValue('01.01.2026, 13:31')
 
   latest = '2026-01-01T10:35:00Z'
-  await expect(end).toHaveValue('2026-01-01T13:36')
-  await start.fill('2026-01-01T13:00')
+  await expect(end).toHaveValue('01.01.2026, 13:36')
+  await start.fill('01.01.2026, 13:00')
   latest = '2026-01-01T10:40:00Z'
   await expect(page.getByText('1 янв. 2026 г., 13:41', { exact: false })).toBeVisible()
-  await expect(start).toHaveValue('2026-01-01T13:00')
-  await expect(end).toHaveValue('2026-01-01T13:36')
+  await expect(start).toHaveValue('01.01.2026, 13:00')
+  await expect(end).toHaveValue('01.01.2026, 13:36')
 
   const applied = page.waitForRequest((request) => {
     const url = new URL(request.url())
@@ -213,6 +213,49 @@ test('фильтр периода следует за модельным вре�
       && url.searchParams.get('to') === '2026-01-01T10:36:00.000Z'
   })
   await page.getByRole('button', { name: 'Применить' }).click()
+  await applied
+})
+
+test('календарь доступен с клавиатуры и передаёт московское время в UTC', async ({ page }) => {
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/reports/zones') {
+      return route.fulfill({ json: { from: url.searchParams.get('from'), to: url.searchParams.get('to'), items: [], totals: {} } })
+    }
+    if (url.pathname === '/api/v1/reports/plantings') return route.fulfill({ json: { items: [] } })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await openAsOperator(page, '/reports')
+  const end = page.getByLabel('Конец периода', { exact: true })
+  const calendar = page.getByRole('button', { name: 'Календарь · конец периода' })
+  await calendar.click()
+  const dialog = page.getByRole('dialog', { name: 'Конец периода' })
+  const firstDay = dialog.getByRole('button', { name: '1 января 2026 г.', exact: true })
+  await expect(firstDay).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(calendar).toBeFocused()
+  await expect(end).toHaveValue('01.01.2026, 13:31')
+
+  await calendar.click()
+  await expect(firstDay).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('button', { name: '2 января 2026 г.', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog.getByLabel('Время').fill('14:20')
+  await dialog.getByRole('button', { name: 'Выбрать' }).click()
+  await expect(end).toHaveValue('02.01.2026, 14:20')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  const start = page.getByLabel('Начало периода', { exact: true })
+  await start.fill('31.02.2026, 13:00')
+  const apply = page.getByRole('button', { name: 'Применить' })
+  await apply.click()
+  await expect(page.getByRole('alert')).toContainText('ДД.ММ.ГГГГ')
+  await start.fill('01.01.2026, 13:00')
+  const applied = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === '/api/v1/reports/zones' && url.searchParams.get('to') === '2026-01-02T11:20:00.000Z'
+  })
+  await apply.click()
   await applied
 })
 
