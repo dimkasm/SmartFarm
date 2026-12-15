@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Response
 from psycopg import sql
 
-from app.api.monitoring import ZONE_FIELDS
-from app.db import connect, items, lock_state, resolve_farm
-from app.errors import conflict, invalid, missing
+from app import responses as dto
+from app.api.monitoring import ZONE_FIELDS, ZONE_SOURCE
+from app.db import connect, items, lock_state
+from app.errors import conflict, db_unavailable, error_responses, invalid, missing
 from app.schemas import CropData, CropUpdate, FarmData, FarmId, GreenhouseData, GreenhouseUpdate, RouteId, ZoneCreate, ZoneUpdate
 
 router = APIRouter()
@@ -24,10 +27,12 @@ def update_fields(db, table, row_id, fields):
 
 
 def zone_by_id(db, row_id, farm_id):
-    row = db.execute(f"SELECT {ZONE_FIELDS} FROM v_zone_overview WHERE id = %s AND farm_id = %s",
+    row = db.execute(f"SELECT {ZONE_FIELDS} {ZONE_SOURCE} WHERE z.id = %s AND g.farm_id = %s",
                      (row_id, farm_id)).fetchone()
     if row is None:
         raise missing()
+    if row["id"] is None:
+        raise db_unavailable()
     return row
 
 
@@ -41,12 +46,15 @@ def greenhouse(db, house_id, farm_id):
     return house
 
 
-def house_zones(db, house_id):
+def zones_for_houses(db, house_ids):
     history = ZONE_HISTORY.format(zone="v.id")
-    return db.execute(f"""
+    rows = db.execute(f"""
         SELECT {ZONE_FIELDS}, ({history}) AS has_history
-        FROM v_zone_overview v WHERE greenhouse_id = %s ORDER BY id
-        """, (house_id,)).fetchall()
+        {ZONE_SOURCE} WHERE z.greenhouse_id = ANY(%s) ORDER BY z.id
+        """, (house_ids,)).fetchall()
+    if any(row["id"] is None for row in rows):
+        raise db_unavailable()
+    return rows
 
 
 def insert_zone(db, house_id, name, area):
@@ -75,46 +83,77 @@ def validate_layout(body):
         raise conflict("DUPLICATE_NAME", "Названия зон в теплице должны различаться.")
 
 
-def farm_catalog(db, farm):
-    houses = db.execute("""
-        SELECT id, name, area_m2, layout_version FROM greenhouses WHERE farm_id = %s ORDER BY id
-        """, (farm["id"],))
-    return {**farm, "greenhouses": [{**house, "zones": house_zones(db, house["id"])} for house in houses]}
+def farm_catalogs(db, farm):
+    """Three SELECTs for either a single farm or the whole catalog, including empty houses."""
+    rows = db.execute("""
+        SELECT f.id, f.name, s.farm_id AS state_id
+        FROM farms f LEFT JOIN simulation_state s ON s.farm_id = f.id
+        WHERE %s OR f.id = coalesce(%s::bigint, (SELECT min(id) FROM farms))
+        ORDER BY f.id
+        """, (farm == "all", None if farm == "all" else farm))
+    farms = {}
+    for row in rows:
+        if row.pop("state_id") is None:
+            raise db_unavailable()
+        farms[row["id"]] = {**row, "greenhouses": []}
+    if not farms and farm != "all":
+        raise missing()
+
+    houses = {}
+    for row in db.execute("""
+        SELECT id, farm_id, name, area_m2, layout_version FROM greenhouses
+        WHERE farm_id = ANY(%s) ORDER BY id
+    """, (list(farms),)):
+        farm_id = row.pop("farm_id")
+        houses[row["id"]] = {**row, "zones": []}
+        farms[farm_id]["greenhouses"].append(houses[row["id"]])
+    for zone in zones_for_houses(db, list(houses)):
+        houses[zone["greenhouse_id"]]["zones"].append(zone)
+    return list(farms.values())
 
 
-@router.get("/farms")
+def reserve_farm_name(db, name, farm_id=None):
+    # PostgreSQL lower() can be ASCII-only in the C locale. Serialize equal
+    # Unicode names until commit, retaining the database's own unique index.
+    folded = name.casefold()
+    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ("farm-name:" + folded,))
+    for row in db.execute("SELECT id, name FROM farms"):
+        if row["id"] != farm_id and row["name"].strip().casefold() == folded:
+            raise conflict("DUPLICATE_NAME", "Ферма с таким названием уже существует.")
+
+
+@router.get("/farms", response_model=dto.Farms)
 def list_farms():
     with connect(snapshot=True) as db:
-        return items([farm_catalog(db, row) for row in db.execute("SELECT id, name FROM farms ORDER BY id")])
+        return items(farm_catalogs(db, "all"))
 
 
-@router.post("/farms", status_code=201)
+@router.post("/farms", status_code=201, response_model=dto.Farm, responses=error_responses(409))
 def create_farm(body: FarmData):
     with connect() as db:
+        reserve_farm_name(db, body.name)
         farm = db.execute("INSERT INTO farms (name) VALUES (%s) RETURNING id, name", (body.name,)).fetchone()
         db.execute("INSERT INTO simulation_state (farm_id, seed) VALUES (%s, %s)", (farm["id"], farm["id"]))
         db.execute("INSERT INTO resource_balances (farm_id) VALUES (%s)", (farm["id"],))
         return {**farm, "greenhouses": []}
 
 
-@router.patch("/farms/{id}")
+@router.patch("/farms/{id}", response_model=dto.Farm, responses=error_responses(404, 409))
 def rename_farm(id: RouteId, body: FarmData):
     with connect() as db:
-        farm = db.execute("UPDATE farms SET name = %s WHERE id = %s RETURNING id, name",
-                          (body.name, id)).fetchone()
-        if farm is None:
-            raise missing()
-        return farm_catalog(db, farm)
+        lock_state(db, id)
+        reserve_farm_name(db, body.name, id)
+        db.execute("UPDATE farms SET name = %s WHERE id = %s", (body.name, id))
+        return farm_catalogs(db, id)[0]
 
 
-@router.get("/farm")
+@router.get("/farm", response_model=dto.Farm, responses=error_responses(404))
 def farm(farm: FarmId | None = None):
     with connect(snapshot=True) as db:
-        farm_id = resolve_farm(db, farm)
-        return farm_catalog(db, db.execute("SELECT id, name FROM farms WHERE id = %s", (farm_id,)).fetchone())
+        return farm_catalogs(db, farm)[0]
 
 
-@router.post("/greenhouses", status_code=201)
+@router.post("/greenhouses", status_code=201, response_model=dto.Greenhouse, responses=error_responses(404, 409))
 def create_greenhouse(body: GreenhouseData, farm: FarmId | None = None):
     validate_layout(body)
     if any(zone.id is not None for zone in body.zones):
@@ -127,10 +166,10 @@ def create_greenhouse(body: GreenhouseData, farm: FarmId | None = None):
             """, (farm_id, body.name, body.area_m2)).fetchone()
         for zone in body.zones:
             insert_zone(db, house["id"], zone.name, zone.area_m2)
-        return {**house, "zones": house_zones(db, house["id"])}
+        return {**house, "zones": zones_for_houses(db, [house["id"]])}
 
 
-@router.put("/greenhouses/{id}")
+@router.put("/greenhouses/{id}", response_model=dto.Greenhouse, responses=error_responses(404, 409))
 def edit_greenhouse(id: RouteId, body: GreenhouseUpdate, farm: FarmId | None = None):
     validate_layout(body)
     proposed = [zone.id for zone in body.zones if zone.id is not None]
@@ -142,12 +181,12 @@ def edit_greenhouse(id: RouteId, body: GreenhouseUpdate, farm: FarmId | None = N
         house = greenhouse(db, id, farm_id)
         if body.layout_version != house["layout_version"]:
             raise conflict("LAYOUT_CHANGED", "План уже изменился. Откройте редактор заново.")
-        existing = {zone["id"] for zone in house_zones(db, id)}
-        if not proposed_ids <= existing:
+        existing = {zone["id"]: zone["has_history"] for zone in zones_for_houses(db, [id])}
+        if not proposed_ids <= existing.keys():
             raise invalid("Одна из зон не принадлежит этой теплице.")
 
-        removed = existing - proposed_ids
-        if any(has_history(db, zone_id) for zone_id in removed):
+        removed = existing.keys() - proposed_ids
+        if any(existing[zone_id] for zone_id in removed):
             raise conflict("HISTORY_EXISTS", "Зону с посадками или историей нельзя убрать с плана.")
         if removed:
             db.execute("DELETE FROM zones WHERE id = ANY(%s)", (list(removed),))
@@ -162,7 +201,7 @@ def edit_greenhouse(id: RouteId, body: GreenhouseUpdate, farm: FarmId | None = N
             UPDATE greenhouses SET name = %s, area_m2 = %s, layout_version = layout_version + 1 WHERE id = %s
             RETURNING id, name, area_m2, layout_version
             """, (body.name, body.area_m2, id)).fetchone()
-        return {**house, "zones": house_zones(db, id)}
+        return {**house, "zones": zones_for_houses(db, [id])}
 
 
 def used_area(db, house_id):
@@ -170,7 +209,7 @@ def used_area(db, house_id):
                       (house_id,)).fetchone()["area"]
 
 
-@router.post("/zones", status_code=201)
+@router.post("/zones", status_code=201, response_model=dto.Zone, responses=error_responses(404, 409))
 def create_zone(body: ZoneCreate, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -181,7 +220,7 @@ def create_zone(body: ZoneCreate, farm: FarmId | None = None):
         return zone_by_id(db, zone_id, state["farm_id"])
 
 
-@router.patch("/zones/{id}")
+@router.patch("/zones/{id}", response_model=dto.Zone, responses=error_responses(404, 409))
 def edit_zone(id: RouteId, body: ZoneUpdate, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -194,7 +233,7 @@ def edit_zone(id: RouteId, body: ZoneUpdate, farm: FarmId | None = None):
         return zone_by_id(db, id, state["farm_id"])
 
 
-@router.delete("/zones/{id}", status_code=204)
+@router.delete("/zones/{id}", status_code=204, responses=error_responses(404, 409))
 def delete_zone(id: RouteId, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -206,10 +245,26 @@ def delete_zone(id: RouteId, farm: FarmId | None = None):
     return Response(status_code=204)
 
 
-@router.get("/crops")
+@router.get("/crops", response_model=dto.Crops)
 def list_crops():
     with connect() as db:
         return items(db.execute("SELECT * FROM crops ORDER BY id").fetchall())
+
+
+def maturity_date(simulated_at, growth_days):
+    try:
+        return simulated_at + timedelta(days=growth_days)
+    except OverflowError:
+        raise invalid("Срок роста выходит за допустимый диапазон дат.") from None
+
+
+def validate_growth_days(db, growth_days):
+    # The crop catalogue is shared. Validate against the latest known farm clock,
+    # then check the selected farm again when the planting is actually created.
+    latest = db.execute("SELECT max(simulated_at) AS at FROM simulation_state").fetchone()["at"]
+    if latest is None:
+        raise db_unavailable()
+    maturity_date(latest, growth_days)
 
 
 def check_thresholds(fields):
@@ -218,11 +273,12 @@ def check_thresholds(fields):
         raise invalid("Проверьте порядок порогов температуры и влажности.")
 
 
-@router.post("/crops", status_code=201)
+@router.post("/crops", status_code=201, response_model=dto.Crop, responses=error_responses(409))
 def create_crop(body: CropData):
     fields = body.model_dump()
     check_thresholds(fields)
     with connect() as db:
+        validate_growth_days(db, body.growth_days)
         return db.execute("""
             INSERT INTO crops (name, crop_type, growth_days, yield_kg_m2, moisture_min, moisture_target, moisture_max,
                                temp_min, temp_target, temp_max)
@@ -231,18 +287,20 @@ def create_crop(body: CropData):
             """, fields).fetchone()
 
 
-@router.patch("/crops/{id}")
+@router.patch("/crops/{id}", response_model=dto.Crop, responses=error_responses(404, 409))
 def edit_crop(id: RouteId, body: CropUpdate):
     with connect() as db:
         crop = db.execute("SELECT * FROM crops WHERE id = %s FOR UPDATE", (id,)).fetchone()
         if crop is None:
             raise missing()
+        if body.growth_days is not None:
+            validate_growth_days(db, body.growth_days)
         fields = body.model_dump(exclude_unset=True)
         check_thresholds({**crop, **fields})
         return update_fields(db, "crops", id, fields)
 
 
-@router.delete("/crops/{id}", status_code=204)
+@router.delete("/crops/{id}", status_code=204, responses=error_responses(404, 409))
 def delete_crop(id: RouteId):
     with connect() as db:
         if db.execute("DELETE FROM crops WHERE id = %s RETURNING id", (id,)).fetchone() is None:

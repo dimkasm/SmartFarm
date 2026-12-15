@@ -1,9 +1,26 @@
 from pathlib import Path
+from time import sleep
+
+import psycopg
 
 from app.db import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP_LOCK = 161803398
+
+
+def wait_for_database():
+    # compose restart can bypass the initial depends_on readiness ordering.
+    # Retry only the connection probe, never a migration or a seed statement.
+    for delay in (1, 2, 3, 4, 5, None):
+        try:
+            with connect() as db:
+                db.execute("SELECT 1")
+            return
+        except psycopg.OperationalError:
+            if delay is None:
+                raise RuntimeError("База данных недоступна при запуске.") from None
+            sleep(delay)
 
 
 def migrate():
@@ -18,4 +35,5 @@ def migrate():
 
 
 if __name__ == "__main__":
+    wait_for_database()
     migrate()

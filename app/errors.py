@@ -18,6 +18,17 @@ def conflict(code, message):
     return ApiError(409, code, message)
 
 
+def db_unavailable():
+    return ApiError(503, "DB_UNAVAILABLE", "База данных недоступна.")
+
+
+def error_responses(*statuses):
+    """Describe the same error envelope in Swagger as in respond()."""
+    from app.responses import ErrorResponse
+
+    return {status: {"model": ErrorResponse} for status in statuses}
+
+
 def missing():
     return ApiError(404, "NOT_FOUND", "Запись не найдена.")
 
@@ -48,16 +59,20 @@ async def http_error_handler(_request, exc):
 
 
 async def database_error_handler(_request, exc):
-    if isinstance(exc, psycopg.OperationalError):
-        return respond(ApiError(503, "DB_UNAVAILABLE", "База данных недоступна."))
+    if isinstance(exc, (psycopg.OperationalError, psycopg.errors.UndefinedTable)):
+        return respond(db_unavailable())
     if exc.sqlstate == "23503":
         return respond(conflict("HISTORY_EXISTS", "Запись используется в истории фермы."))
+    # Two farms can concurrently reserve the same global refill UUID. The
+    # second write may reach the unique index before the routine sees a retry.
+    if exc.sqlstate == "SF001" or (
+        exc.sqlstate == "23505" and exc.diag.constraint_name == "resource_movements_operation_key_key"
+    ):
+        return respond(conflict("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другой операции."))
     if exc.sqlstate == "23505":
         return respond(conflict("DUPLICATE_NAME", "Такая запись уже существует."))
     if exc.sqlstate in {"22003", "23514"}:
         return respond(invalid())
-    if exc.sqlstate == "SF001":
-        return respond(conflict("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другой операции."))
     logging.getLogger(__name__).error("Database request failed (%s)", exc.sqlstate)
     return respond(ApiError(500, "INTERNAL_ERROR", "Ошибка сервера."))
 

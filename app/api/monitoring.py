@@ -1,12 +1,19 @@
+from datetime import timedelta
+
 from fastapi import APIRouter
 
+from app import responses as dto
 from app.db import connect, items, resolve_farm
-from app.errors import ApiError, missing
+from app.errors import ApiError, db_unavailable, error_responses, missing
 from app.schemas import FarmId, FarmView, Period, RouteId, SensorKind
 
 router = APIRouter()
 
-ZONE_FIELDS = "id, greenhouse_id, name, area_m2, active_planting_id"
+# The view joins zone_state with an INNER JOIN. Preserve the underlying zones:
+# otherwise an incomplete state can make an occupied area disappear from a plan.
+ZONE_SOURCE = """FROM zones z JOIN greenhouses g ON g.id = z.greenhouse_id
+                 LEFT JOIN v_zone_overview v ON v.id = z.id"""
+ZONE_FIELDS = "v.id, v.greenhouse_id, v.name, v.area_m2, v.active_planting_id"
 SIM_FIELDS = """simulated_at, mode, pending_step, tick_no, heartbeat_at,
     coalesce(heartbeat_at >= clock_timestamp() - interval '10 seconds', false) AS worker_alive"""
 EQUIPMENT_FIELDS = "id, zone_id, kind, mode, is_on, manual_requested, power_kw, flow_l_min"
@@ -16,74 +23,114 @@ RESOURCES = """SELECT b.water_l, f.water_price_per_l, f.energy_price_per_kwh
                FROM resource_balances b JOIN farms f ON f.id = b.farm_id"""
 
 
+def read_simulations(db, farm):
+    """Load each selected clock once. A missing clock must not hide a farm."""
+    rows = db.execute(f"""
+        SELECT f.id AS farm_id, {SIM_FIELDS}
+        FROM farms f LEFT JOIN simulation_state ss ON ss.farm_id = f.id
+        WHERE %s OR f.id = coalesce(%s::bigint, (SELECT min(id) FROM farms))
+        ORDER BY f.id
+        """, (farm == "all", None if farm == "all" else farm))
+    states = {}
+    for row in rows:
+        if row["simulated_at"] is None:
+            raise db_unavailable()
+        farm_id = row.pop("farm_id")
+        states[farm_id] = row
+    if not states:
+        raise missing() if farm not in (None, "all") else db_unavailable()
+    return states
+
+
 def simulation(db, farm_id):
-    return db.execute(f"SELECT {SIM_FIELDS} FROM simulation_state WHERE farm_id = %s", (farm_id,)).fetchone()
+    return next(iter(read_simulations(db, farm_id).values()))
 
 
-def overview(db, zone):
-    row = {key: value for key, value in zone.items() if key != "farm_id"}
-    zone_id = row["id"]
-    row["planting"] = db.execute(f"{PLANTING} WHERE p.id = %s", (row["active_planting_id"],)).fetchone()
-    row["sensors"] = db.execute("""
-        SELECT s.id, s.kind, s.status, s.value, s.measured_at,
-               (s.status = 'OFFLINE' OR s.measured_at IS NULL
-                OR s.measured_at < ss.simulated_at - interval '10 minutes') AS is_stale
-        FROM v_latest_readings s JOIN simulation_state ss ON ss.farm_id = %s WHERE s.zone_id = %s
-        ORDER BY s.id
-        """, (zone["farm_id"], zone_id)).fetchall()
-    row["equipment"] = db.execute(
-        f"SELECT {EQUIPMENT_FIELDS} FROM v_equipment WHERE zone_id = %s ORDER BY id", (zone_id,)
-    ).fetchall()
-    row["active_alert_count"] = db.execute(
-        "SELECT count(*) FROM alerts WHERE farm_id = %s AND zone_id = %s AND status <> 'RESOLVED'",
-        (zone["farm_id"], zone_id),
-    ).fetchone()["count"]
+def resource_state(db, farm_id):
+    row = db.execute(f"{RESOURCES} WHERE b.farm_id = %s", (farm_id,)).fetchone()
+    if row is None:
+        raise db_unavailable()
     return row
 
 
-@router.get("/dashboard")
+def is_stale(sensor, simulated_at):
+    # Manual ON and the overview must use the same farm's model time.
+    return (sensor is None or sensor["status"] != "ONLINE" or sensor["measured_at"] is None
+            or not simulated_at - timedelta(minutes=10) <= sensor["measured_at"] <= simulated_at)
+
+
+def zone_overviews(db, states, zone_id=None):
+    """Batch relations without multiplying sensors by equipment or crossing farms."""
+    params = {"farm_ids": list(states), "zone_id": zone_id}
+    rows = db.execute(f"""
+        SELECT v.* {ZONE_SOURCE} WHERE g.farm_id = ANY(%(farm_ids)s)
+        AND (%(zone_id)s::bigint IS NULL OR z.id = %(zone_id)s) ORDER BY z.id
+        """, params)
+    zones = {}
+    for row in rows:
+        if row["id"] is None:
+            raise db_unavailable()
+        zones[row["id"]] = {**row, "planting": None, "sensors": [], "equipment": [], "active_alert_count": 0}
+    if zone_id is not None and not zones:
+        raise missing()
+    ids = list(zones)
+    if ids:
+        for planting in db.execute(f"{PLANTING} WHERE p.status = 'ACTIVE' AND p.zone_id = ANY(%s)", (ids,)):
+            zones[planting["zone_id"]]["planting"] = planting
+        for sensor in db.execute("""
+            SELECT id, zone_id, kind, status, value, measured_at
+            FROM v_latest_readings WHERE zone_id = ANY(%s) ORDER BY id
+            """, (ids,)):
+            zone = zones[sensor.pop("zone_id")]
+            sensor["is_stale"] = is_stale(sensor, states[zone["farm_id"]]["simulated_at"])
+            zone["sensors"].append(sensor)
+        for device in db.execute(
+            f"SELECT {EQUIPMENT_FIELDS} FROM v_equipment WHERE zone_id = ANY(%s) ORDER BY id", (ids,)
+        ):
+            zones[device["zone_id"]]["equipment"].append(device)
+
+    # Count farm-wide events once; they do not belong to an individual zone.
+    per_farm = {farm_id: {"WARNING": 0, "CRITICAL": 0} for farm_id in states}
+    for group in db.execute("""
+        SELECT farm_id, zone_id, severity, count(*) AS active FROM alerts
+        WHERE farm_id = ANY(%(farm_ids)s) AND status <> 'RESOLVED'
+        AND (%(zone_id)s::bigint IS NULL OR zone_id = %(zone_id)s)
+        GROUP BY farm_id, zone_id, severity
+        """, params):
+        if group["zone_id"] is not None:
+            zone = zones.get(group["zone_id"])
+            if zone is None or zone["farm_id"] != group["farm_id"]:
+                raise db_unavailable()
+            zone["active_alert_count"] += group["active"]
+        per_farm[group["farm_id"]][group["severity"]] += group["active"]
+    for zone in zones.values():
+        del zone["farm_id"]  # Keep the existing ZoneOverview wire format.
+    return list(zones.values()), per_farm
+
+
+@router.get("/dashboard", response_model=dto.Dashboard | dto.AllFarmsDashboard, responses=error_responses(404))
 def dashboard(farm: FarmView = None):
     with connect(snapshot=True) as db:
-        farm_id = None if farm == "all" else resolve_farm(db, farm)
-        zones = db.execute("""
-            SELECT * FROM v_zone_overview WHERE (%s::bigint IS NULL OR farm_id = %s) ORDER BY id
-            """, (farm_id, farm_id))
-        counts = db.execute("""
-            SELECT farm_id, severity, count(*) FROM alerts
-            WHERE (%s::bigint IS NULL OR farm_id = %s) AND status <> 'RESOLVED'
-            GROUP BY farm_id, severity
-            """, (farm_id, farm_id)).fetchall()
-        result = {
-            "zones": [overview(db, row) for row in zones],
-            "active_alert_count": sum(row["count"] for row in counts),
-        }
-        if farm_id is not None:
-            return {
-                **result, "simulation": simulation(db, farm_id),
-                "resources": db.execute(f"{RESOURCES} WHERE b.farm_id = %s", (farm_id,)).fetchone(),
-            }
-        states = {row["farm_id"]: {k: v for k, v in row.items() if k != "farm_id"}
-                  for row in db.execute(f"SELECT farm_id, {SIM_FIELDS} FROM simulation_state")}
-        per_farm = {row_id: {"WARNING": 0, "CRITICAL": 0} for row_id in states}
-        for row in counts:
-            per_farm[row["farm_id"]][row["severity"]] = row["count"]
+        states = read_simulations(db, farm)
+        zones, per_farm = zone_overviews(db, states)
+        result = {"zones": zones, "active_alert_count": sum(sum(counts.values()) for counts in per_farm.values())}
+        if farm != "all":
+            farm_id, state = next(iter(states.items()))
+            return {**result, "simulation": state, "resources": resource_state(db, farm_id)}
         return {
             **result, "simulation": None, "resources": None,
             "farm_simulations": states, "farm_alert_counts": per_farm,
         }
 
 
-@router.get("/zones/{id}")
+@router.get("/zones/{id}", response_model=dto.ZoneOverview, responses=error_responses(404))
 def zone_overview(id: RouteId, farm: FarmId | None = None):
     with connect(snapshot=True) as db:
-        farm_id = resolve_farm(db, farm)
-        zone = db.execute("SELECT * FROM v_zone_overview WHERE id = %s AND farm_id = %s", (id, farm_id)).fetchone()
-        if zone is None:
-            raise missing()
-        return overview(db, zone)
+        zones, _ = zone_overviews(db, read_simulations(db, farm), id)
+        return zones[0]
 
 
-@router.get("/zones/{id}/readings")
+@router.get("/zones/{id}/readings", response_model=dto.Readings, responses=error_responses(404))
 def zone_readings(id: RouteId, period: Period, kind: SensorKind | None = None, farm: FarmId | None = None):
     with connect(snapshot=True) as db:
         farm_id = resolve_farm(db, farm)
@@ -101,7 +148,7 @@ def zone_readings(id: RouteId, period: Period, kind: SensorKind | None = None, f
         return items(readings)
 
 
-@router.get("/simulation")
+@router.get("/simulation", response_model=dto.SimState, responses=error_responses(404))
 def simulation_status(farm: FarmId | None = None):
     with connect() as db:
-        return simulation(db, resolve_farm(db, farm))
+        return simulation(db, farm)

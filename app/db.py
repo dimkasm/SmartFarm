@@ -3,7 +3,7 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.rows import dict_row
 
-from app.errors import missing
+from app.errors import db_unavailable, missing
 from app.settings import database_url
 
 
@@ -30,12 +30,15 @@ def resolve_farm(db, farm_id):
 
 
 def lock_state(db, farm_id=None):
+    # The default is the first *farm*, not the first healthy state. Never
+    # silently apply commands to a different farm if a clock is missing.
     row = db.execute("""
         SELECT * FROM simulation_state
-        WHERE (%s::bigint IS NULL OR farm_id = %s) ORDER BY farm_id LIMIT 1 FOR UPDATE
-        """, (farm_id, farm_id)).fetchone()
+        WHERE farm_id = coalesce(%s::bigint, (SELECT min(id) FROM farms)) FOR UPDATE
+        """, (farm_id,)).fetchone()
     if row is None:
-        raise missing()
+        resolve_farm(db, farm_id)  # Distinguish an unknown id (404) from a missing clock (503).
+        raise db_unavailable()
     return row
 
 

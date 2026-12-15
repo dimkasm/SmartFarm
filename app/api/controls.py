@@ -1,16 +1,17 @@
 from fastapi import APIRouter
 
-from app.api.monitoring import EQUIPMENT_FIELDS, simulation
+from app import responses as dto
+from app.api.monitoring import EQUIPMENT_FIELDS, is_stale, resource_state, simulation
 from app.db import connect, lock_state
-from app.errors import conflict, missing
+from app.errors import conflict, error_responses, missing
 from app.schemas import EquipmentCommand, EquipmentModeChange, FarmId, Input, RouteId, ScenarioChange, SimulationModeChange
-from simulation.operations import close_run, open_run, water_balance
+from simulation.operations import close_run, open_run
 from simulation.rules import safety_reason
 
 router = APIRouter()
 
 
-@router.post("/simulation/mode")
+@router.post("/simulation/mode", response_model=dto.SimState, responses=error_responses(404, 409))
 def set_mode(body: SimulationModeChange, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -20,7 +21,7 @@ def set_mode(body: SimulationModeChange, farm: FarmId | None = None):
         return simulation(db, state["farm_id"])
 
 
-@router.post("/simulation/step", status_code=202)
+@router.post("/simulation/step", status_code=202, response_model=dto.SimState, responses=error_responses(404, 409))
 def step(body: Input, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -32,7 +33,7 @@ def step(body: Input, farm: FarmId | None = None):
         return simulation(db, state["farm_id"])
 
 
-@router.put("/zones/{id}/scenario")
+@router.put("/zones/{id}/scenario", response_model=dto.Scenario, responses=error_responses(404))
 def set_scenario(id: RouteId, body: ScenarioChange, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -57,7 +58,7 @@ def find_equipment(db, equipment_id, farm_id, *, include_run=False):
     return row
 
 
-@router.patch("/equipment/{id}/mode")
+@router.patch("/equipment/{id}/mode", response_model=dto.Equipment, responses=error_responses(404))
 def set_equipment_mode(id: RouteId, body: EquipmentModeChange, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -68,7 +69,7 @@ def set_equipment_mode(id: RouteId, body: EquipmentModeChange, farm: FarmId | No
         return find_equipment(db, id, state["farm_id"])
 
 
-@router.post("/equipment/{id}/command")
+@router.post("/equipment/{id}/command", response_model=dto.Equipment, responses=error_responses(404, 409))
 def command(id: RouteId, body: EquipmentCommand, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
@@ -81,11 +82,11 @@ def command(id: RouteId, body: EquipmentCommand, farm: FarmId | None = None):
             planting = db.execute("SELECT id FROM plantings WHERE zone_id = %s AND status = 'ACTIVE'",
                                   (equipment["zone_id"],)).fetchone()
             kind = "MOISTURE" if equipment["kind"] == "PUMP" else "TEMP"
-            fresh = db.execute("""
-                SELECT (status = 'ONLINE' AND measured_at >= %s::timestamptz - interval '10 minutes') AS fresh
-                FROM v_latest_readings WHERE zone_id = %s AND kind = %s
-                """, (at, equipment["zone_id"], kind)).fetchone()
-            reason = safety_reason(equipment, planting, fresh and fresh["fresh"], water_balance(db, state["farm_id"]))
+            sensor = db.execute("""
+                SELECT status, measured_at FROM v_latest_readings WHERE zone_id = %s AND kind = %s
+                """, (equipment["zone_id"], kind)).fetchone()
+            water = resource_state(db, state["farm_id"])["water_l"] if equipment["kind"] == "PUMP" else 0
+            reason = safety_reason(equipment, planting, not is_stale(sensor, at), water)
             if reason == "NO_PLANTING":
                 raise conflict("INVALID_STATE", "В зоне нет активной посадки.")
             if reason == "SENSOR_OFFLINE":
@@ -96,5 +97,6 @@ def command(id: RouteId, body: EquipmentCommand, farm: FarmId | None = None):
                 open_run(db, equipment, planting["id"], at, "MANUAL")
         else:
             close_run(db, equipment["run_id"], at, "MANUAL_OFF")
-        db.execute("UPDATE equipment SET manual_requested = %s WHERE id = %s", (requested, id))
+        if equipment["manual_requested"] != requested:
+            db.execute("UPDATE equipment SET manual_requested = %s WHERE id = %s", (requested, id))
         return find_equipment(db, id, state["farm_id"])

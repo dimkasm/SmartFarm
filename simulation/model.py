@@ -4,6 +4,11 @@ from random import Random
 STEP_MINUTES = 5
 
 
+def zone_rng(seed, tick_no, zone_id):
+    """Recreate one zone’s noise stream independently of processing order and retries."""
+    return Random(f"{seed}:{tick_no}:{zone_id}")
+
+
 def clamp(value, lower, upper):
     return min(upper, max(lower, value))
 

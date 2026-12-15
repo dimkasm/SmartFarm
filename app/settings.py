@@ -18,7 +18,7 @@ class AuthSettings:
         username = os.environ.get("SMARTFARM_OPERATOR_USERNAME", "")
         password_hash = os.environ.get("SMARTFARM_OPERATOR_PASSWORD_HASH", "")
         encoded_key = os.environ.get("SMARTFARM_JWT_SECRET", "")
-        if not 1 <= len(username) <= 100:
+        if not 1 <= len(username) <= 100 or any(c in username for c in "\r\n\x00"):
             raise RuntimeError("Укажите SMARTFARM_OPERATOR_USERNAME.")
         try:
             parameters = extract_parameters(password_hash)

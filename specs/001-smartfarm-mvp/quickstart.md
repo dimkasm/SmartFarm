@@ -15,7 +15,7 @@ npm --prefix frontend run dev
 
 ## Запуск с PostgreSQL
 
-Понадобятся Docker с Compose и локальные учётные данные из [инструкции входа](../../02_architecture/05_authentication.md). При первом запуске создайте файл оператора через `python -m scripts.setup_operator`. Далее запустите:
+Понадобятся Docker Engine и Compose 2.30+. [Инструкция по запуску и обновлению](../../README.md#локальный-запуск) описывает подготовку Python 3.12 и локальных секретов. При первой установке `.venv/bin/python -m scripts.setup_operator` создаёт `.env.operator` и `.env.postgres`. Если остался только файл оператора из старой версии, используйте `.venv/bin/python -m scripts.setup_operator --database-only`; для существующего тома с паролем нужен прежний файл БД. Далее запустите:
 
 ```sh
 docker compose up --build -d --wait
@@ -39,7 +39,7 @@ curl -fsS http://127.0.0.1:8000/api/v1/health
 
 ## Тестовый прогон
 
-Создать отдельную PostgreSQL `smartfarm_test` и указать её отдельным `TEST_DATABASE_URL` для backend по образцу `.env.example`. Фикстуры применяют миграции только к тестовой базе и проверяют, что DSN отличается от демо. После установки тестовых зависимостей:
+Создать отдельную PostgreSQL `smartfarm_test` и указать её отдельным `TEST_DATABASE_URL` для backend по образцу `.env.example`. Фикстуры проверяют суффикс `_test` и создают отдельные временные базы; тестовой учётке нужно право `CREATE DATABASE`. Не используйте адрес рабочего стенда. После установки тестовых зависимостей:
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
