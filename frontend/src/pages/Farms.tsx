@@ -5,6 +5,7 @@ import { mutate } from '../api/client'
 import { useAction } from '../api/hooks'
 import type { Farm, WorkspaceDashboard } from '../api/types'
 import { GreenhousePreview } from '../components/GreenhousePlan'
+import { FarmBriefing } from '../components/FarmBriefing'
 import { Badge, Dialog, Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '../components/ui'
 import { houseIndex, searchMatches } from '../farmModel'
 import { number } from '../format'
@@ -87,6 +88,7 @@ function FarmDetails({ farm, dashboard, edit }: { farm: Farm; dashboard?: Worksp
       <Link href={linkToFarm('/farm', farm.id)} className="button primary"><Warehouse size={17} aria-hidden="true" />Каталог теплиц</Link>
       <button className="button" type="button" onClick={edit}><Pencil size={16} aria-hidden="true" />Переименовать</button>
     </PageTitle>
+    <FarmBriefing key={farm.id} farm={farm} />
     <Panel className="farm-detail-summary">
       <FarmStats farm={farm} />
       <nav className="farm-detail-links" aria-label="Разделы фермы">

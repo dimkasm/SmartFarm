@@ -35,6 +35,13 @@ class Health(BaseModel):
     db: Literal[True]
 
 
+class IrrigationRecord(BaseModel):
+    id: int
+    started_at: Timestamp
+    ended_at: Timestamp | None
+    mode: schemas.EquipmentMode
+
+
 class Zone(BaseModel):
     id: int
     greenhouse_id: int

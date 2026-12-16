@@ -5,6 +5,7 @@ import { useAction, useResource } from '../api/hooks'
 import type { Alert, Farm, Page, SimState, WorkspaceDashboard, ZoneOverview } from '../api/types'
 import { Badge, Empty, Link, Loading, Notice, PageTitle, Panel, TextLink } from '../components/ui'
 import { GreenhousePreview } from '../components/GreenhousePlan'
+import { FarmBriefing } from '../components/FarmBriefing'
 import { linkToFarm } from '../workspaceRoutes'
 import { alertReading, farmName, houseIndex, orderAlerts, zonePath } from '../farmModel'
 import type { HouseEntry } from '../farmModel'
@@ -45,6 +46,7 @@ export function Dashboard({ dashboard, farms, allFarms }: {
 
   return <>
     <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} description={allFarms ? undefined : farms[0]?.name} />
+    <FarmBriefing key={allFarms ? 'all' : farms[0]?.id} farm={allFarms ? undefined : farms[0]} farms={farms} />
     <Notice message={error} stale={!!data} retry={refresh} />
     <Notice message={actions.error} />
     {loading && <Loading />}

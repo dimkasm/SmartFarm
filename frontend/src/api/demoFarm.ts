@@ -1,5 +1,6 @@
+import { alertNames } from '../format'
 import type {
-  Alert, Crop, Equipment, Farm, Harvest, Movement, Planting, PlantingReport, Reading,
+  Alert, BriefingFact, BriefingTarget, BriefingWarning, Crop, Equipment, Farm, FarmBriefingData, Harvest, Movement, Planting, PlantingReport, Reading,
   ReportTotals, Resources, Scenario, Sensor, SimState, ZoneOverview, ZoneReport,
 } from './types'
 
@@ -74,7 +75,7 @@ export function createDemoFarm(farmId: number, name: string, populated = true) {
     id: 1, kind: 'WATER_L', direction: 'REFILL', quantity: resources.water_l, unit_price: 0.1,
     occurred_at: t0, run_id: null, zone_id: null, operation_key: 'seed-water',
   }] : []
-  const runtime: { zone: number; kind: Equipment['kind']; start: string; end: string }[] = []
+  const runtime: { zone: number; kind: Equipment['kind']; mode: Equipment['mode']; start: string; end: string }[] = []
   const alerts: Alert[] = []
   const appliedScenarios = new Map<number, Scenario>()
   const conditions = new Map(zones.map((zone) => [
@@ -174,7 +175,7 @@ export function createDemoFarm(farmId: number, name: string, populated = true) {
       id: nextId(), kind, direction: 'USE', quantity, unit_price: water ? resources.water_price_per_l : resources.energy_price_per_kwh,
       occurred_at: sim.simulated_at, run_id: unit.id, zone_id: zone.id, operation_key: `demo:${sim.tick_no}:${unit.id}:${kind}`,
     })
-    if (!water) runtime.push({ zone: zone.id, kind: unit.kind, start: sim.simulated_at, end: addTime(sim.simulated_at, minutes) })
+    if (!water) runtime.push({ zone: zone.id, kind: unit.kind, mode: unit.mode, start: sim.simulated_at, end: addTime(sim.simulated_at, minutes) })
   }
 
   function sensorFor(zone: ZoneOverview, unit: Equipment) {
@@ -578,5 +579,54 @@ export function createDemoFarm(farmId: number, name: string, populated = true) {
     return missing()
   }
 
-  return { id: farmId, catalog, rename: (value: string) => { name = value }, sim, resources, zones, alerts, advance, handle }
+  function briefing(): FarmBriefingData {
+    const waterTarget = { kind: 'resources', farm_id: farmId } as const
+    const water: BriefingFact = {
+      kind: 'water', label: 'Остаток воды', value: String(resources.water_l), unit: 'л', at: sim.simulated_at, target: waterTarget,
+    }
+    const items: BriefingWarning[] = alerts.filter(({ status }) => status !== 'RESOLVED').map((alert) => {
+      const zone = zones.find(({ id }) => id === alert.zone_id)
+      const target = { kind: 'alerts', farm_id: farmId, zone_id: alert.zone_id, event_id: alert.id } as const
+      const event: BriefingFact = { kind: 'alert', label: alertNames[alert.code], at: alert.opened_at, target }
+      return {
+        id: `alert:${alert.id}`, code: alert.code, priority: 'high',
+        title: zone ? `${alertNames[alert.code]} — ${zone.greenhouse_name} / ${zone.name}` : alertNames[alert.code],
+        explanation: 'Откройте событие и проверьте его источник.',
+        rule: 'В журнале фермы есть активный инцидент.', at: alert.opened_at,
+        facts: alert.code === 'WATER_EMPTY' ? [event, water] : [event], target,
+      }
+    })
+    if (resources.water_l === 0 && !items.some(({ code }) => code === 'WATER_EMPTY')) items.push({
+      id: `water:${farmId}`, code: 'WATER_EMPTY', priority: 'high', title: 'Бак пуст',
+      explanation: 'Проверьте остаток воды перед следующим запуском полива.',
+      rule: 'В учёте фермы подтверждён нулевой остаток воды.', at: sim.simulated_at, facts: [water], target: waterTarget,
+    })
+    items.sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!) || a.id.localeCompare(b.id))
+    const unavailable = zones.flatMap((zone) =>
+      zone.sensors.some((sensor) => sensor.kind === 'MOISTURE' && sensor.is_stale)
+        ? [`${zone.greenhouse_name} / ${zone.name}. Проверка влажности недоступна.`]
+        : [])
+    if (!zones.length) unavailable.push('На ферме пока нет зон для проверки влажности.')
+    return {
+      farm_id: farmId, farm_name: name, generated_at: new Date().toISOString(), data_as_of: sim.simulated_at,
+      time_mode: 'simulation', completeness: unavailable.length ? 'partial' : 'complete',
+      explanation_source: 'template', items: items.slice(0, 5), water, unavailable,
+      zones: zones.map((zone) => {
+        const index = runtime.findLastIndex((run) => run.zone === zone.id && run.kind === 'PUMP')
+        const target: BriefingTarget = { kind: 'zone', farm_id: farmId, zone_id: zone.id, run_id: index + 1 }
+        return {
+          name: `${zone.greenhouse_name} / ${zone.name}`, zone_id: zone.id,
+          last_irrigation: index < 0 ? null : { kind: 'irrigation', label: 'Последний запуск насоса', at: runtime[index].start, target },
+        }
+      }),
+    }
+  }
+
+  function irrigation(zoneId: number, runId: number) {
+    const run = runtime[runId - 1]
+    return run?.kind === 'PUMP' && run.zone === zoneId
+      ? json({ id: runId, started_at: run.start, ended_at: run.end, mode: run.mode }) : missing()
+  }
+
+  return { id: farmId, catalog, rename: (value: string) => { name = value }, sim, resources, zones, alerts, advance, handle, briefing, irrigation }
 }
