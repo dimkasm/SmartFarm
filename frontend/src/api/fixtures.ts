@@ -47,6 +47,11 @@ export async function demoFetch(path: string, init?: RequestInit): Promise<Respo
 
   farms.forEach((farm) => farm.advance())
   if (pathname === '/farms' && method === 'GET') return json({ items: farms.map((farm) => farm.catalog()) })
+  const briefing = pathname.match(/^\/farms\/(\d+)\/briefing$/)
+  if (briefing && method === 'GET') {
+    const selected = farms.find((item) => item.id === Number(briefing[1]))
+    return selected ? json(selected.briefing()) : missing()
+  }
   const rename = pathname.match(/^\/farms\/(\d+)$/)
   if ((pathname === '/farms' && method === 'POST') || (rename && method === 'PATCH')) {
     const body = JSON.parse(String(init?.body)) as { name?: unknown }
@@ -69,6 +74,8 @@ export async function demoFetch(path: string, init?: RequestInit): Promise<Respo
 
   const scope = searchParams.get('farm')
   const farm = farms.find((item) => item.id === Number(scope))
+  const irrigation = pathname.match(/^\/zones\/(\d+)\/irrigation\/(\d+)$/)
+  if (farm && irrigation && method === 'GET') return farm.irrigation(Number(irrigation[1]), Number(irrigation[2]))
   if (farm) return farm.handle(url, init)
   if (scope && scope !== 'all') return missing()
 

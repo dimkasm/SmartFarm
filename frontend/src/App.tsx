@@ -141,7 +141,7 @@ function WorkspacePage({ dashboard, path, search, zoneId, houseId, farms, active
     dashboard={data} dashboardError={dashboard.error} loading={dashboard.loading && !inScope.some((farm) => farm.greenhouses.length)} search={search} refresh={() => { refreshFarm(); dashboard.refresh() }} />
   if (zoneId) {
     if (!allFarms) return <ZonePage key={zoneId} id={Number(zoneId)} simulatedAt={sim?.simulated_at} farm={activeFarm} starred={starred.includes(Number(zoneId))}
-      toggleStar={toggleStar} recordZone={recordZone} selectedEvent={Number(search.get('event')) || undefined} refreshOverview={dashboard.refresh} />
+      toggleStar={toggleStar} recordZone={recordZone} details={search} refreshOverview={dashboard.refresh} />
     return <><PageTitle title="Зона не найдена" /><Link className="button" href="/farm">Открыть каталог</Link></>
   }
   if (path === '/alerts') return <Alerts key={search.get('event') ?? search.get('zone') ?? ''} zones={zones} farms={inScope} allFarms={allFarms} query={search} refreshOverview={dashboard.refresh} />

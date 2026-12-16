@@ -1,0 +1,33 @@
+.farm-briefing { margin-block: 0 16px; }
+.farm-briefing > button[aria-expanded=true] { border-color: var(--accent); background: var(--accent-soft); }
+.farm-briefing > button[aria-expanded=true] svg:last-child,
+.briefing-disclosure[open] > summary svg { transform: rotate(180deg); }
+.farm-briefing-panel, .farm-briefing > div > .panel { margin-top: 10px; }
+.briefing-meta, .briefing-fact-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; }
+.briefing-meta { color: var(--muted); font-size: .86rem; }
+.briefing-meta time, .briefing-fact-line time { font-variant-numeric: tabular-nums; }
+.briefing-items, .briefing-facts { list-style: none; padding: 0; margin: 0; }
+.briefing-item { border-block-start: 1px solid var(--line); padding-block: 14px 5px; }
+.briefing-item:first-child { margin-top: 16px; }
+.briefing-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 20px; }
+.briefing-item h3 { margin-top: 5px; font-size: 1rem; overflow-wrap: anywhere; }
+.briefing-item p { margin-top: 4px; }
+.briefing-fact-line { color: var(--muted); font-size: .87rem; }
+.briefing-disclosure summary {
+  display: inline-flex; gap: 8px; align-items: center; min-height: 44px;
+  cursor: pointer; color: var(--green); font-weight: 650;
+}
+.briefing-disclosure summary::-webkit-details-marker { display: none; }
+.briefing-disclosure > p { margin-top: 0; }
+.briefing-facts { margin-block: 8px 11px; display: grid; gap: 7px; }
+.briefing-facts li, .briefing-facts > div { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.briefing-facts dd { margin: 0; color: var(--muted); }
+.briefing-reference { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0 24px; border-block-start: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+.briefing-reference > p { min-height: 44px; margin: 0; }
+.briefing-unavailable { margin-block: 0 10px; padding-inline-start: 20px; }
+.briefing-unavailable li { margin-block-end: 4px; }
+.briefing-quiet { margin-block: 16px 8px; }
+@media (max-width: 600px) {
+  .briefing-item-top { align-items: flex-start; flex-direction: column; }
+  .briefing-meta { align-items: flex-start; flex-direction: column; }
+}

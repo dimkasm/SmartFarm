@@ -187,3 +187,46 @@ export interface PlantingReport {
 }
 export interface Items<T> { items: T[] }
 export interface Page<T> extends Items<T> { total: number }
+
+export type BriefingTarget = { farm_id: Id } & (
+  | { kind: 'zone'; zone_id: Id; reading_id?: Id | null; run_id?: Id | null }
+  | { kind: 'alerts'; zone_id: Id | null; event_id: Id }
+  | { kind: 'resources' }
+)
+
+export interface BriefingFact {
+  kind: string
+  label: string
+  at?: string | null
+  value?: string | null
+  unit?: string | null
+  threshold?: string | null
+  status?: string | null
+  target: BriefingTarget
+}
+
+export interface BriefingWarning {
+  id: string
+  code: string
+  priority: 'high' | 'medium'
+  title: string
+  explanation: string
+  rule: string
+  at: string | null
+  facts: BriefingFact[]
+  target: BriefingTarget
+}
+
+export interface FarmBriefingData {
+  farm_id: Id
+  farm_name: string
+  generated_at: string
+  data_as_of: string | null
+  time_mode: 'simulation' | 'historical'
+  completeness: 'complete' | 'partial' | 'none'
+  explanation_source: 'template' | 'model'
+  items: BriefingWarning[]
+  water: BriefingFact | null
+  zones: { name: string; zone_id: Id; last_irrigation: BriefingFact | null }[]
+  unavailable: string[]
+}
