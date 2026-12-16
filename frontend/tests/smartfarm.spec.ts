@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
-import type { Alert, Crop, DashboardData, Equipment, Harvest, Movement, Planting, PlantingReport, ReportTotals, Resources, Zone, ZoneOverview, ZoneReport } from '../src/api/types'
+import type { Alert, Crop, DashboardData, Equipment, FarmBriefingData, Harvest, Movement, Planting, PlantingReport, ReportTotals, Resources, Zone, ZoneOverview, ZoneReport } from '../src/api/types'
 
 const simulatedAt = '2026-01-01T10:30:00Z'
 const resources: Resources = { water_l: 180, water_price_per_l: 0.1, energy_price_per_kwh: 5 }
@@ -49,6 +49,92 @@ async function intercept(page: Page, handle: (route: Route, url: URL) => Promise
     return route.fulfill({ status: 404, json: error('NOT_FOUND', 'Маршрут тестового сервера не найден.') })
   })
 }
+
+function briefingResponse(farmId: number, farmName: string): FarmBriefingData {
+  return {
+    farm_id: farmId, farm_name: farmName, generated_at: '2026-12-16T08:00:00Z', data_as_of: simulatedAt,
+    time_mode: 'simulation', completeness: 'complete', explanation_source: 'template',
+    items: [], zones: [], water: null, unavailable: [],
+  }
+}
+
+test('сводка раскрывает доказательства и предлагает повторить запрос после 503', async ({ page }) => {
+  let attempts = 0
+  await intercept(page, (route, url) => {
+    if (url.pathname !== '/api/v1/farms/1/briefing') return
+    expect(route.request().method()).toBe('GET')
+    if (++attempts === 1) return route.fulfill({ status: 503, json: error('DB_UNAVAILABLE', 'База данных недоступна.') })
+    const target = { kind: 'zone', zone_id: 7, farm_id: 1, reading_id: 21 } as const
+    const data: FarmBriefingData = {
+      ...briefingResponse(1, 'Ферма браузерных тестов'), completeness: 'partial',
+      unavailable: ['Зона B. Проверка влажности недоступна.'],
+      items: [{
+        id: 'moisture:7', code: 'LOW_MOISTURE', priority: 'medium', title: 'Влажность ниже порога',
+        explanation: 'Проверьте полив.', rule: 'Свежая влажность строго ниже порога.',
+        at: simulatedAt, target, facts: [{ kind: 'moisture', label: 'Влажность почвы',
+          value: '32.0000', threshold: '35.0000', unit: '%', at: simulatedAt, target }],
+      }],
+    }
+    return route.fulfill({ json: data })
+  })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openAsOperator(page, '/?farm=1')
+  const region = page.getByRole('region', { name: 'Сводка по ферме' })
+  expect(attempts).toBe(0)
+  await region.getByRole('button', { name: 'Сводка по ферме' }).click()
+  await expect(region.getByRole('alert')).toContainText('База данных недоступна')
+  await region.getByRole('button', { name: 'Повторить' }).click()
+  await expect(region.getByRole('heading', { name: 'Влажность ниже порога' })).toBeVisible()
+  await expect(region.getByText('Данные неполные')).toBeVisible()
+  await expect(region.getByText('32 %', { exact: true }).first()).toBeVisible()
+  await expect(region.getByText('Порог 35 %', { exact: true }).first()).toBeVisible()
+  await expect(region.getByText('Свежая влажность строго ниже порога.')).toBeHidden()
+  await region.getByText('Почему?', { exact: true }).click()
+  await expect(region.getByText('Свежая влажность строго ниже порога.')).toBeVisible()
+  await expect(region.getByRole('link', { name: 'Влажность почвы' })).toHaveAttribute('href', '/zones/7?reading=21&farm=1')
+  await region.getByText('Недоступные проверки (1)').click()
+  await expect(region.getByText('Зона B. Проверка влажности недоступна.')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+})
+
+test('сводка ждёт выбора фермы и игнорирует запоздавший ответ после переключения', async ({ page }) => {
+  const delayed = Promise.withResolvers<void>()
+  let calls = 0
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [
+      { id: 1, name: 'Северная', greenhouses: [] }, { id: 2, name: 'Долина', greenhouses: [] },
+    ] } })
+    if (url.pathname === '/api/v1/farms/1/briefing') {
+      calls++
+      return delayed.promise.then(() => route.fulfill({ json: briefingResponse(1, 'Запоздалая сводка') }))
+    }
+    if (url.pathname === '/api/v1/farms/2/briefing') {
+      calls++
+      return route.fulfill({ json: briefingResponse(2, 'Долина') })
+    }
+  })
+  await openAsOperator(page, '/?farm=all')
+  const region = page.getByRole('region', { name: 'Сводка по ферме' })
+  const open = region.getByRole('button', { name: 'Сводка по ферме' })
+  await open.click()
+  await expect(region.getByRole('heading', { name: 'Выберите ферму для сводки' })).toBeVisible()
+  expect(calls).toBe(0)
+  await region.getByRole('link', { name: 'Северная' }).click()
+  await open.click()
+  await expect(region.getByRole('status')).toContainText('Формируем сводку')
+  await expect(region.getByRole('heading', { name: 'Северная' })).toBeVisible()
+  const sidebar = page.getByRole('button', { name: /Выбрать ферму · Северная/ })
+  await sidebar.click()
+  await page.getByRole('group', { name: 'Рабочая ферма' }).getByRole('link', { name: 'Долина', exact: true }).click()
+  await expect(region.getByText('Формируем сводку…')).toHaveCount(0)
+  await expect(region.getByRole('heading', { name: 'Северная' })).toHaveCount(0)
+  delayed.resolve()
+  await open.click()
+  await expect(region.getByRole('heading', { name: 'Долина' })).toBeVisible()
+  await expect(region.getByText('По доступным данным предупреждений нет.')).toBeVisible()
+  await expect(region.getByText('Запоздалая сводка')).toHaveCount(0)
+  expect(calls).toBe(2)
+})
 
 test('ожидание шага, сохранение последнего состояния при 503 и восстановление', async ({ page }) => {
   let phase: 'idle' | 'pending' | 'failure' | 'done' = 'idle'
