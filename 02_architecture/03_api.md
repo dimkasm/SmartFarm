@@ -59,6 +59,11 @@
 | GET `/reports/plantings` | `from,to,zone_id?` | items PlantingReport (whole-cycle metrics) |
 | GET `/health` | — | `{status:"ok",db:true}`; 503 при недоступности БД |
 
+### Границы отчётов
+
+- `GET /reports/plantings` и автономное демо выбирают посадку по условию `planted_at < to AND (finished_at IS NULL OR finished_at >= from)` с учётом фильтра зоны. Завершение ровно в `from` включается, начало ровно в `to` исключается. Это отбор циклов, а не проверка положительной длительности: посадка, начатая и завершённая в один момент внутри `[from,to)`, тоже попадает в отчёт. Показатели считаются **за весь цикл**.
+- В `GET /reports/zones` время каждого показания, сбора и расхода проверяется отдельно: `from <= время < to`. Для длительности работы оборудования учитывается только пересечение с периодом: остановка ровно в `from` не добавляет минут.
+
 ## DTO (обязательные поля)
 - Greenhouse: `id,name,area_m2,layout_version,zones`. Для прежних теплиц площадь может быть `null` до первого сохранения плана. В `zones` для каталога передаётся `has_history`. Сумма зон не превышает заданную площадь. Устаревший план возвращает 409 `LAYOUT_CHANGED`. Пересчёт площади сохраняет параметры ранее созданных посадок.
 - Crop: `id,name,crop_type,growth_days,yield_kg_m2,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.

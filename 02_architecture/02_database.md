@@ -53,25 +53,44 @@ CREATE UNIQUE INDEX uq_active_planting ON plantings(zone_id) WHERE status = 'ACT
 CREATE UNIQUE INDEX uq_open_run ON equipment_runs(equipment_id) WHERE ended_at IS NULL;
 CREATE UNIQUE INDEX uq_active_zone_alert ON alerts(zone_id, code) WHERE zone_id IS NOT NULL AND status <> 'RESOLVED';
 CREATE UNIQUE INDEX uq_active_farm_alert ON alerts(farm_id, code) WHERE zone_id IS NULL AND status <> 'RESOLVED';
-CREATE INDEX ix_readings_sensor_time ON sensor_readings(sensor_id, measured_at DESC);
 CREATE INDEX ix_movements_farm_time ON resource_movements(farm_id, occurred_at);
 CREATE INDEX ix_harvests_planting_time ON harvests(planting_id, harvested_at);
 ```
-UNIQUE(sensor_id,measured_at) уже обеспечивает индекс; не создавать дублирующий ix_readings_sensor_time, если EXPLAIN показывает достаточность UNIQUE. FK-индексы на frequently joined поля по EXPLAIN. CASCADE только zone→zone_state/sensors/equipment для удаления чистой зоны; связанные исторические таблицы — RESTRICT. Удаление зоны с alerts/plantings/историей запрещено. Удаление crops с plantings запрещено. DB+BE обязаны подтвердить принадлежность всех связанных объектов одной ферме/зоне; простые FK не гарантируют cross-zone инварианты.
+Действует `UNIQUE(sensor_id, measured_at)`. Отдельного `ix_readings_sensor_time` нет: см. [сравнение планов](../docs/evidence/explain.md). FK-индексы на frequently joined поля по EXPLAIN. Из 18 внешних ключей 3 имеют `ON DELETE CASCADE`: при удалении зоны удаляются её строки в `zone_state`, `sensors` и `equipment`. У остальных 15 действует `ON DELETE NO ACTION` по умолчанию. Все 18 — `NOT DEFERRABLE`. Удаление зоны с alerts/plantings/историей запрещено. Удаление crops с plantings запрещено. DB+BE обязаны подтвердить принадлежность всех связанных объектов одной ферме/зоне; простые FK не гарантируют cross-zone инварианты.
+
+### Проверка NaN в NUMERIC
+
+[Миграция 007](../sql/migrations/007_numeric_nan.sql) добавляет восемь проверяемых при установке ограничений `ck_<таблица>_no_nan`. Для каждого поля ниже требуется `поле <> 'NaN'::numeric`. Поля в пределах одной таблицы соединены через `AND`.
+
+| Таблица | Поля |
+|---|---|
+| farms | water_price_per_l, energy_price_per_kwh |
+| zones | area_m2 |
+| crops | yield_kg_m2, temp_max |
+| plantings | expected_kg, area_m2_snapshot, temp_max |
+| equipment | power_kw, flow_l_min |
+| resource_balances | water_l |
+| resource_movements | quantity, unit_price |
+| harvests | total_kg, waste_kg |
+
+Типы, масштаб, ключи и связи не меняются. Перед переносом нужна полная проверка восстановленной копии. При существующем NaN в этих полях миграция останавливается с `23514` и ничего не исправляет.
 
 ## Хранимые процедуры и функции
 Все вызываются внутри транзакции после общего lock simulation_state (первый lock); сами не делают COMMIT.
 - `CALL refill_water(p_farm_id bigint, p_quantity numeric, p_operation_key text, p_at timestamptz)`: проверяет >0, проверяет существующий ключ и payload (farm, quantity, kind, direction; timestamp повторного HTTP-запроса игнорировать), записывает REFILL. Повтор идентичного ключа — no-op; другое содержимое — бизнес-конфликт. API затем читает баланс и movement по ключу.
-- `consume_water(p_farm_id bigint, p_run_id bigint, p_requested numeric, p_key text, p_at timestamptz) RETURNS numeric`: проверяет run принадлежит ферме/насосу; возвращает фактически списанный объем min(остаток, запрос). При 0 не пишет movement; при повторе идентичного ключа возвращает ранее списанный объем; детерминированный ключ тика включает farm/tick/run/kind. Вызывает INSERT WATER_L/USE с тарифом фермы. Worker использует возвращенный объем для модели.
-- `CALL finish_planting(p_planting_id bigint, p_at timestamptz)`: проверяет ACTIVE, закрывает все запуски зоны с end_reason='PLANTING_FINISHED', сбрасывает manual_requested, обновляет status/finished_at. Разрешено без сборов. API делает SELECT результата.
+- `consume_water(p_farm_id bigint, p_run_id bigint, p_requested numeric, p_key text, p_at timestamptz) RETURNS numeric`: в 007 отклоняет `p_requested = 'NaN'::numeric` с `23514` до поиска по ключу и вычисления `LEAST`. Проверяет принадлежность запуска ферме и насосу; возвращает фактически списанный объем min(остаток, запрос). При 0 не пишет movement; при повторе идентичного ключа возвращает ранее списанный объем; детерминированный ключ тика включает farm/tick/run/kind. Вызывает INSERT WATER_L/USE с тарифом фермы. Worker использует возвращенный объем для модели.
+- `CALL finish_planting(p_planting_id bigint, p_at timestamptz)`: проверяет `ACTIVE` и завершает посадку (`FINISHED`, `finished_at = p_at`), в том числе без сборов. API читает результат. По [контракту тика](../specs/001-smartfarm-mvp/contracts/tick.md) завершение относится к активной посадке. В [миграции 005](../sql/migrations/005_planting_finish.sql) действия разделены так:
+  - **По посадке** закрываются только открытые запуски (`planting_id = p_planting_id AND ended_at IS NULL`): `ended_at = p_at`, `end_reason = 'PLANTING_FINISHED'`. Запуски других посадок, уже закрытые запуски, показания и сборы не меняются.
+  - **По зоне этой посадки** сбрасываются ручные запросы оборудования (`manual_requested = false`); незакрытые события `LOW_MOISTURE` и `HIGH_TEMP` получают `RESOLVED` и `resolved_at = p_at`. Другие коды событий процедура не меняет.
 - Триггер `trg_apply_resource_movement` BEFORE INSERT: для WATER_L блокирует resource_balances соответствующей фермы, увеличивает/уменьшает остаток; при попытке перерасхода вызывает исключение. Для ENERGY_KWH не меняет баланс. Порядок блокировок: simulation_state → balance. REFILL/USE insert — единственный путь изменения баланса (кроме создания нулевого баланса). Повторные ключи проверять до INSERT; НЕ использовать INSERT ON CONFLICT DO NOTHING с BEFORE-триггером, иначе можно ошибочно изменить баланс без записи движения.
 - Триггер запрета UPDATE/DELETE ресурсных движений (кроме полного reset тестовой БД через TRUNCATE/recreate). Движения — immutable ledger.
-- Проверка harvest в активной посадке и принадлежности показания своей зоне — сервисная проверка + по возможности BEFORE INSERT trigger. DB обязательно документирует, где проверяется каждый инвариант.
+- `harvest_guard` до INSERT проверяет, что посадка активна и время сбора не раньше посадки. `reading_guard` до INSERT или UPDATE проверяет диапазон показания и, если указан `planting_id`, совпадение зоны с датчиком. Активность посадки на момент измерения этот триггер не проверяет.
 
 ## Представления, запросы и отчетность
 - `v_latest_readings`: latest value/time по сенсору, включая датчики без показаний (LEFT JOIN LATERAL либо DISTINCT ON + LEFT JOIN).
-- `v_planting_harvest`: сумма total, waste, good; expected_kg; yield_kg_m2=good/area_snapshot; completion_pct=100*good/expected_kg. Группировка по посадке; не суммировать plan несколько раз.
-- `v_zone_overview`: теплица/зона, active planting, last readings; устройство ON определяется EXISTS(open run). Согласованный snapshot.
+- `v_planting_harvest`: сумма total, waste, good; expected_kg; yield_kg_m2=good_kg/area_m2_snapshot; completion_pct=100*good_kg/expected_kg. Группировка по посадке; не суммировать plan несколько раз.
+- `v_zone_overview`: поля `zones`, `greenhouse_name`, `farm_id`, `scenario` и `active_planting_id` (NULL, если зона свободна). Показаний и устройств здесь нет.
+- `v_equipment`: поля оборудования, `run_id` открытого запуска и `is_on` (есть открытый запуск). [API](../app/api/monitoring.py) собирает обзор зоны в одном снимке `REPEATABLE READ READ ONLY`: дополняет `v_zone_overview` активной посадкой с названием культуры, показаниями из `v_latest_readings`, оборудованием из `v_equipment` и числом незакрытых событий зоны.
 - Отчет за `[from,to)` по зонам: WATER USE, ENERGY USE, cost = sum(quantity*unit_price) **только USE**, фактические сборы (по harvested_at), доля измерений за пределами snapshot норм (для измерений с planting_id, считать только TEMP/MOISTURE; отсутствие -> null). Runtime: пересечение интервала запуска с [from,to), незакрытый запуск ограничить simulated_at. Доля показаний, а не доля времени. Отдельный planting summary по посадкам, которые пересекают период: полная масса за цикл, полный план и yield, явно помечено «за весь цикл». Предагрегировать каждую факт-таблицу отдельно, затем JOIN (иначе fan-out).
 - SQL-демо: CRUD; WHERE + JOIN 3+ таблиц (zones→greenhouses→farms→plantings); nested SELECT (зоны с расходом выше среднего по зонам); JOIN (harvests→plantings→crops); GROUP BY (потребление); trigger (баланс изменился при INSERT); procedure (refill/finish); оконная функция AVG(value) OVER(PARTITION BY sensor_id ORDER BY measured_at ROWS BETWEEN 11 PRECEDING AND CURRENT ROW); EXPLAIN (ANALYZE, BUFFERS) на истории до/после выбранного индекса.
 

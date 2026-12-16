@@ -1,5 +1,5 @@
 import { AlertCircle, ArrowRight, Inbox, RotateCw } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react'
 
 import { navigate, scopedHref } from '../navigation'
@@ -50,7 +50,7 @@ export function Dialog({ title, close, children, className, initialFocus }: {
   title: string; close: () => void; children: ReactNode; className?: string; initialFocus?: RefObject<HTMLElement | null>
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     initialFocus?.current?.focus()

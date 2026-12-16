@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, ChevronRight, LayoutGrid, ListFilter, Pencil, Plus, Search, Sprout, Trash2, Warehouse } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { mutate } from '../api/client'
+import { ApiError, mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
 import type { Crop, Farm, Greenhouse, Items, WorkspaceDashboard, Zone } from '../api/types'
 import { Badge, Dialog, Empty, Field, Link, Loading, Notice, PageTitle, Pagination, Panel, TextLink } from '../components/ui'
@@ -206,27 +206,46 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
 }) {
   const action = useAction()
   const [validation, setValidation] = useState<string>()
+  const [duplicateName, setDuplicateName] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
+  const nameError = useId()
   const current = edit.zone
+
+  useLayoutEffect(() => {
+    if (duplicateName && action.error && document.activeElement === document.body) nameInput.current?.focus()
+  }, [duplicateName, action.error])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name')).trim()
     setValidation(undefined)
+    setDuplicateName(false)
     if (!name) { setValidation('Введите название.'); return }
     const fields = { area_m2: Number(form.get('area_m2')), ...(!current && { greenhouse_id: Number(form.get('greenhouse_id')) }) }
-    const success = await action.run(() => mutate(current ? `/zones/${current.id}` : '/zones', current ? 'PATCH' : 'POST', { name, ...fields }))
+    const success = await action.run(async () => {
+      try {
+        await mutate(current ? `/zones/${current.id}` : '/zones', current ? 'PATCH' : 'POST', { name, ...fields })
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'DUPLICATE_NAME' && nameInput.current?.value.trim() === name) {
+          setDuplicateName(true)
+        }
+        throw error
+      }
+    })
     if (success) { refresh(); close() }
   }
 
   return <Dialog title={current ? `Редактирование · ${current.name}` : 'Новая зона'} close={close}>
     <form className="stack" onSubmit={(event) => void submit(event)}>
-      <Field label="Название"><input name="name" defaultValue={current?.name} required maxLength={100} /></Field>
+      <Field label="Название"><input ref={nameInput} name="name" defaultValue={current?.name} required maxLength={100}
+        aria-invalid={duplicateName || undefined} aria-describedby={duplicateName ? nameError : undefined}
+        onChange={() => { if (duplicateName) { setDuplicateName(false); action.clear() } }} /></Field>
       <div className="form-grid">
         {!current && <Field label="Теплица"><select aria-label="Теплица" name="greenhouse_id" defaultValue={edit.greenhouseId} required>{greenhouses.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
         <Field label="Площадь, м²"><input name="area_m2" type="number" min="0.0001" step="0.0001" defaultValue={current?.area_m2} required /></Field>
       </div>
-      <Notice message={validation ?? action.error} />
+      {duplicateName ? <div id={nameError}><Notice message={action.error} /></div> : <Notice message={validation ?? action.error} />}
       <div className="dialog-actions"><button type="button" className="button" onClick={close}>Отмена</button><button className="button primary" disabled={action.pending}>Сохранить</button></div>
     </form>
   </Dialog>

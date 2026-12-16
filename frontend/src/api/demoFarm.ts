@@ -404,7 +404,7 @@ export function createDemoFarm(farmId: number, name: string, populated = true) {
           const zoneId = Number(searchParams.get('zone_id'))
           if (entry === 'plantings') return items(plantingRecords.filter((p) => (!zoneId || p.zone_id === zoneId)
             && Date.parse(p.planted_at) < Date.parse(searchParams.get('to')!)
-            && (!p.finished_at || Date.parse(p.finished_at) > Date.parse(searchParams.get('from')!))).map(plantingReport))
+            && (!p.finished_at || Date.parse(p.finished_at) >= Date.parse(searchParams.get('from')!))).map(plantingReport))
           const results = zones.filter((zone) => !zoneId || zone.id === zoneId).map((zone) => zoneReport(zone, searchParams))
           const totals = newTotals()
           const sumFields = ['water_l', 'energy_kwh', 'resource_cost', 'good_kg', 'waste_kg', 'pump_runtime_min', 'fan_runtime_min', 'readings_count', 'out_of_range_count'] as const
