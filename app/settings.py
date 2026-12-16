@@ -49,6 +49,13 @@ def database_url():
     return value
 
 
+def briefing_reading_max_age_minutes() -> int:
+    value = os.environ.get("SMARTFARM_BRIEFING_READING_MAX_AGE_MINUTES", "10")
+    if not re.fullmatch(r"[1-9][0-9]{0,3}", value) or int(value) > 1440:
+        raise RuntimeError("Укажите возраст показания для сводки от 1 до 1440 минут.")
+    return int(value)
+
+
 if __name__ == "__main__":
     AuthSettings.from_env()
     database_url()

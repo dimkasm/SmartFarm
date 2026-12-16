@@ -19,8 +19,12 @@ services:
     env_file:
       - path: .env.operator
         format: raw
+      - path: .env.polza
+        format: raw
+        required: false
     environment:
       DATABASE_URL: postgresql://smartfarm@db/smartfarm
+      SMARTFARM_BRIEFING_READING_MAX_AGE_MINUTES: ${SMARTFARM_BRIEFING_READING_MAX_AGE_MINUTES:-10}
     networks: [default, database]
     depends_on:
       db:

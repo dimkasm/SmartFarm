@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, controls, farm, health, monitoring, plantings, resources
+from app.api import auth, briefing, controls, farm, health, monitoring, plantings, resources
 from app.auth import OperatorAuth, bearer, require_operator
 from app.errors import ApiError, missing, register_handlers, respond
-from app.settings import AuthSettings, database_url
+from app.settings import AuthSettings, briefing_reading_max_age_minutes, database_url
 
 API = "/api/v1"
 PUBLIC_API = {("GET", f"{API}/health"), ("POST", f"{API}/auth/login")}
@@ -19,6 +19,7 @@ DIST = Path(__file__).resolve().parents[1] / "frontend/dist"
 async def lifespan(app):
     app.state.auth = OperatorAuth(AuthSettings.from_env())
     database_url()
+    briefing_reading_max_age_minutes()
     yield
 
 
@@ -39,7 +40,7 @@ def create_app():
     app.include_router(health.router, prefix=API)
 
     protected = APIRouter(prefix=API, dependencies=[Depends(require_operator)])
-    for module in (monitoring, controls, farm, plantings, resources):
+    for module in (monitoring, controls, farm, plantings, resources, briefing):
         protected.include_router(module.router)
     app.include_router(protected)
 
