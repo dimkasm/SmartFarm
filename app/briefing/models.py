@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 class Target(BaseModel):
-    kind: Literal["zone", "alerts", "resources"]
+    kind: Literal["zone", "alerts", "resources", "dashboard"]
     farm_id: int
     zone_id: int | None = None
     event_id: int | None = None
@@ -20,7 +20,7 @@ class Fact(BaseModel):
     source_id: int | None = None
     at: datetime | None = None
     value: Decimal | None = None
-    unit: Literal["%", "л"] | None = None
+    unit: Literal["%", "л", "°C"] | None = None
     threshold: Decimal | None = None
     status: str | None = None
     target: Target

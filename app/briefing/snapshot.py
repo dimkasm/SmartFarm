@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
@@ -15,9 +15,10 @@ class Snapshot:
     last_activity: datetime | None
     zones: list[dict]
     alerts: list[dict]
+    temperature: dict[int, dict] = field(default_factory=dict)
 
 
-def load_snapshot(farm_id: int) -> Snapshot:
+def load_snapshot(farm_id: int, *, include_temperature: bool = False) -> Snapshot:
     with connect(snapshot=True) as db:
         farm = db.execute("""
             SELECT f.name, s.simulated_at, b.water_l
@@ -61,4 +62,17 @@ def load_snapshot(farm_id: int) -> Snapshot:
                     (SELECT max(coalesce(resolved_at, acknowledged_at, opened_at)) FROM alerts WHERE farm_id = %s)
                 ) AS last_activity
                 """, (farm_id, farm_id)).fetchone()["last_activity"]
-        return Snapshot(farm_id, farm["name"], farm["simulated_at"], farm["water_l"], last_activity, zones, alerts)
+        temperature = {}
+        if include_temperature:
+            readings = db.execute("""
+                SELECT s.zone_id, s.status, r.id AS reading_id, r.value, r.measured_at
+                FROM sensors s JOIN zones z ON z.id = s.zone_id JOIN greenhouses g ON g.id = z.greenhouse_id
+                LEFT JOIN LATERAL (
+                    SELECT id, value, measured_at FROM sensor_readings WHERE sensor_id = s.id
+                    ORDER BY measured_at DESC LIMIT 1
+                ) r ON true
+                WHERE g.farm_id = %s AND s.kind = 'TEMP'
+                """, (farm_id,))
+            temperature = {row["zone_id"]: row for row in readings}
+        return Snapshot(farm_id, farm["name"], farm["simulated_at"], farm["water_l"],
+                        last_activity, zones, alerts, temperature)

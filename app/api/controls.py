@@ -25,12 +25,20 @@ def set_mode(body: SimulationModeChange, farm: FarmId | None = None):
 def step(body: Input, farm: FarmId | None = None):
     with connect() as db:
         state = lock_state(db, farm)
-        if state["mode"] != "PAUSED":
-            raise conflict("MODE_CONFLICT", "Приостановите симуляцию перед одиночным шагом.")
-        if state["pending_step"]:
-            raise conflict("STEP_PENDING", "Одиночный шаг уже ожидает обработки.")
-        db.execute("UPDATE simulation_state SET pending_step = true WHERE farm_id = %s", (state["farm_id"],))
+        queue_step(db, state)
         return simulation(db, state["farm_id"])
+
+
+def check_step(state):
+    if state["mode"] != "PAUSED":
+        raise conflict("MODE_CONFLICT", "Приостановите симуляцию перед одиночным шагом.")
+    if state["pending_step"]:
+        raise conflict("STEP_PENDING", "Одиночный шаг уже ожидает обработки.")
+
+
+def queue_step(db, state):
+    check_step(state)
+    db.execute("UPDATE simulation_state SET pending_step = true WHERE farm_id = %s", (state["farm_id"],))
 
 
 @router.put("/zones/{id}/scenario", response_model=dto.Scenario, responses=error_responses(404))

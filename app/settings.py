@@ -56,6 +56,11 @@ def briefing_reading_max_age_minutes() -> int:
     return int(value)
 
 
+def telegram_bot_username() -> str | None:
+    username = os.environ.get("SMARTFARM_TELEGRAM_BOT_USERNAME", "").strip()
+    return username if re.fullmatch(r"[a-zA-Z0-9_]{3,29}[bB][oO][tT]", username) else None
+
+
 if __name__ == "__main__":
     AuthSettings.from_env()
     database_url()

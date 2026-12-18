@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 test.beforeAll(async ({ request }) => {
   const health = await request.get('/api/v1/health', { timeout: 5000, maxRedirects: 0 }).catch(() => undefined)
@@ -68,19 +69,51 @@ function credentials() {
   return { username, password }
 }
 
-test('сводка двух ферм открывает измерение, полив и инцидент из PostgreSQL', async ({ page }) => {
-  test.skip(process.env.SMARTFARM_E2E_BRIEFING !== '1', 'Загрузите изолированную фикстуру farm_briefing.sql.')
+async function openAiSection(page: Page, setting: string, section: string) {
   const { username, password } = credentials()
-  await page.goto('/?farm=all')
+  await page.goto('/profile?farm=all')
   await page.getByLabel('Имя пользователя').fill(username)
   await page.getByLabel('Пароль', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
-  const summary = page.getByRole('region', { name: 'Сводка по ферме' })
-  const open = summary.getByRole('button', { name: 'Сводка по ферме' })
-  await open.click()
-  await summary.getByRole('link', { name: 'Демо сводки · Северная' }).click()
-  await open.click()
-  await expect(summary.getByRole('heading', { name: 'Демо сводки · Северная' })).toBeVisible()
+  const control = page.getByRole('switch', { name: setting, exact: true })
+  if (!await control.isChecked()) {
+    await control.click()
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  }
+  await page.getByRole('navigation', { name: 'Разделы SmartFarm' }).getByRole('link', { name: section, exact: true }).click()
+}
+
+test('дежурный оформляет пополнение в PostgreSQL после подтверждения', async ({ page }) => {
+  test.skip(process.env.SMARTFARM_E2E_ASSISTANT !== '1', 'Используйте изолированный стенд с фикстурой сводки.')
+  await openAiSection(page, 'ИИ-аватар', 'Дежурный')
+  await page.getByRole('link', { name: 'Демо сводки · Северная' }).click()
+  const readWater = async () => {
+    const response = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/assistant') && response.status() === 200)
+    await page.getByLabel('Вопрос дежурному').fill('Сколько воды в баке?')
+    await page.getByLabel('Вопрос дежурному').press('Enter')
+    const { evidence } = await (await response).json()
+    return Number(evidence.find((fact: { kind: string }) => fact.kind === 'water').value)
+  }
+  const initial = await readWater()
+  await page.getByLabel('Пополнение бака, л').fill('12.5')
+  await page.getByRole('button', { name: 'Подготовить пополнение' }).click()
+  await expect(page.getByText('Добавить 12,5 л воды')).toBeVisible()
+  await page.getByRole('button', { name: 'Отмена', exact: true }).click()
+  expect(await readWater()).toBe(initial)
+  await page.getByRole('button', { name: 'Подготовить пополнение' }).click()
+  await page.getByRole('button', { name: 'Подтвердить', exact: true }).click()
+  await expect(page.getByText(/Пополнение записано/)).toBeVisible()
+  expect(await readWater()).toBe(initial + 12.5)
+  await page.getByRole('link', { name: 'Открыть результат' }).click()
+  await expect(page.getByRole('heading', { name: 'Журнал движений' })).toBeVisible()
+})
+
+test('сводка двух ферм открывает измерение, полив и инцидент из PostgreSQL', async ({ page }) => {
+  test.skip(process.env.SMARTFARM_E2E_BRIEFING !== '1', 'Загрузите изолированную фикстуру farm_briefing.sql.')
+  await openAiSection(page, 'ИИ-отчёты', 'Сводка')
+  const summary = page.getByRole('region', { name: 'Результат сводки' })
+  await page.getByRole('main').getByRole('link', { name: 'Демо сводки · Северная' }).click()
   await expect(summary.getByText('Порог 35 %', { exact: true }).first()).toBeVisible()
   await expect(summary.getByText('Показания влажности устарели', { exact: false }).first()).toBeVisible()
   const moisture = summary.getByRole('listitem').filter({ hasText: 'Влажность ниже порога' })
@@ -89,23 +122,19 @@ test('сводка двух ферм открывает измерение, по
   await expect(page.getByRole('heading', { name: 'Выбранное показание' })).toBeVisible()
   await expect(page.getByText('32 %', { exact: true }).first()).toBeVisible()
   await page.goBack()
-  await open.click()
   await summary.getByText('Последний полив по зонам').click()
   await expect(summary.getByText('Нет записи о поливе').first()).toBeVisible()
   await summary.getByRole('link', { name: /10:20/ }).click()
   await expect(page.getByRole('heading', { name: 'Выбранный запуск полива' })).toBeVisible()
   await expect(page.getByText('Автоматический полив', { exact: true })).toBeVisible()
   await page.goBack()
-  await open.click()
   await summary.getByRole('link', { name: 'Открыть событие' }).click()
   await expect(page.getByRole('heading', { name: 'Выбранное событие' })).toBeVisible()
   await expect(page.getByText('В баке закончилась вода', { exact: true }).first()).toBeVisible()
 
-  await page.getByRole('navigation', { name: 'Разделы SmartFarm' }).getByRole('link', { name: 'Обзор' }).click()
+  await page.getByRole('navigation', { name: 'Разделы SmartFarm' }).getByRole('link', { name: 'Сводка', exact: true }).click()
   await page.getByRole('button', { name: 'Выбрать ферму · Демо сводки · Северная' }).click()
   await page.getByRole('group', { name: 'Рабочая ферма' }).getByRole('link', { name: 'Демо сводки · Долина' }).click()
-  await open.click()
-  await expect(summary.getByRole('heading', { name: 'Демо сводки · Долина' })).toBeVisible()
   await expect(summary.getByRole('heading', { name: /Перегрев в зоне/i })).toBeVisible()
   await expect(summary.getByText('73 л', { exact: true })).toBeVisible()
   await expect(summary.getByText('Порог 35 %', { exact: true })).toHaveCount(0)

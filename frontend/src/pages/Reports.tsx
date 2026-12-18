@@ -1,15 +1,19 @@
 import { useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import { endpoint } from '../api/client'
 import { useResource } from '../api/hooks'
-import type { Items, PlantingReport, ReportTotals, ZoneOverview, ZonesReport } from '../api/types'
+import type { FarmBriefingData, Items, PlantingReport, ReportTotals, ZoneOverview, ZonesReport } from '../api/types'
 import { PeriodFilter } from '../components/PeriodFilter'
 import { recentPeriod } from '../period'
 import type { Period } from '../period'
-import { Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '../components/ui'
+import { Badge, Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '../components/ui'
 import { zonePath } from '../farmModel'
 import { number, timestamp } from '../format'
+import { linkToFarm } from '../workspaceRoutes'
 
-export function Reports({ simulatedAt, zones }: { simulatedAt?: string; zones: ZoneOverview[] }) {
+export function Reports({ farmId, simulatedAt, zones, showBriefing }: {
+  farmId?: number; simulatedAt?: string; zones: ZoneOverview[]; showBriefing: boolean
+}) {
   const [selection, setSelection] = useState<Period>()
   const [zoneId, setZoneId] = useState('')
   const [status, setStatus] = useState('')
@@ -47,6 +51,7 @@ export function Reports({ simulatedAt, zones }: { simulatedAt?: string; zones: Z
           </tbody><tfoot><tr><th scope="row" colSpan={2}>Итого</th><TotalsCells row={report.data.totals} /></tr></tfoot></table></div> : <Empty title="Нет зон за выбранный период" />}
         </Panel>
       </>}
+      {farmId && showBriefing && <ReportBriefing key={farmId} farmId={farmId} />}
       <Panel title="Урожай за весь цикл" subtitle="Полный урожай посадок, которые пересекают выбранный период" className="report-table"
         action={<Field label="Состояние посадки"><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Все посадки</option><option value="ACTIVE">Активные</option><option value="FINISHED">Завершённые</option></select></Field>}>
         <Notice message={harvests.error} retry={harvests.refresh} />
@@ -57,6 +62,29 @@ export function Reports({ simulatedAt, zones }: { simulatedAt?: string; zones: Z
       </Panel>
     </div>
   </>
+}
+
+function ReportBriefing({ farmId }: { farmId: number }) {
+  const [requested, setRequested] = useState(false)
+  const resource = useResource<FarmBriefingData>(requested ? `/farms/${farmId}/briefing` : null)
+  const briefing = resource.data?.farm_id === farmId ? resource.data : undefined
+  return <Panel title="Разбор текущего состояния" className="report-briefing"
+    action={<button className="button" type="button" disabled={resource.loading}
+      onClick={() => requested ? resource.refresh() : setRequested(true)}>
+      <Sparkles size={16} aria-hidden="true" />{briefing ? 'Обновить разбор' : 'Сформировать разбор'}
+    </button>}>
+    {resource.loading && <Loading label="Формируем разбор…" />}
+    <Notice message={resource.error} />
+    {briefing && <>
+      <div className="row">
+        <Badge>{briefing.explanation_source === 'model' ? 'Разбор ИИ' : 'По правилам SmartFarm'}</Badge>
+        <Link className="inline-link" href={linkToFarm('/briefing', farmId)}>Полная сводка</Link>
+      </div>
+      {briefing.items.length ? <ul>
+        {briefing.items.slice(0, 3).map((item) => <li key={item.id}><strong>{item.title}</strong><p>{item.explanation}</p></li>)}
+      </ul> : <p className="muted">{briefing.completeness === 'complete' ? 'По доступным данным предупреждений нет.' : 'Недостаточно данных для разбора.'}</p>}
+    </>}
+  </Panel>
 }
 
 function TotalsCells({ row }: { row: ReportTotals }) {

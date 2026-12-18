@@ -192,6 +192,7 @@ export type BriefingTarget = { farm_id: Id } & (
   | { kind: 'zone'; zone_id: Id; reading_id?: Id | null; run_id?: Id | null }
   | { kind: 'alerts'; zone_id: Id | null; event_id: Id }
   | { kind: 'resources' }
+  | { kind: 'dashboard' }
 )
 
 export interface BriefingFact {
@@ -229,4 +230,33 @@ export interface FarmBriefingData {
   water: BriefingFact | null
   zones: { name: string; zone_id: Id; last_irrigation: BriefingFact | null }[]
   unavailable: string[]
+  telegram_bot_username?: string | null
+  telegram_bot_enabled?: boolean
+}
+
+export type AssistantDraft = { kind: 'prepare_step' }
+  | { kind: 'prepare_acknowledgement'; alert_id: Id }
+  | { kind: 'prepare_refill'; quantity_l: number }
+  | { kind: 'prepare_stop_irrigation'; zone_id: Id }
+
+export interface AssistantProposal {
+  title: string
+  detail: string
+  expires_at: string
+  target: BriefingTarget
+  token: string
+}
+
+export interface AssistantAnswer {
+  farm_id: Id
+  source: 'model' | 'local'
+  message: string
+  evidence: BriefingFact[]
+  proposal: AssistantProposal | null
+}
+
+export interface AssistantReceipt {
+  message: string
+  status: 'completed' | 'scheduled'
+  target: BriefingTarget
 }

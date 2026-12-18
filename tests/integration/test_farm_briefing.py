@@ -169,6 +169,12 @@ def test_model_transport_and_grounded_fallback(api, farms, monkeypatch):
                         http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(transport)))
     monkeypatch.setenv("POLZA_API_KEY", "fixture-key")
     monkeypatch.setattr(graph, "polza_client", lambda _: client)
+    settings_path = f"{PREFIX}/profile/features"
+    assert api.patch(settings_path, json={"feature": "ai_reports", "enabled": False}).status_code == 200
+    assert briefing(api, first)["items"] == baseline["items"]
+    assert calls == []
+    assert api.patch(settings_path, json={"feature": "ai_reports", "enabled": True}).status_code == 200
+
     result = briefing(api, first)
     assert len(calls) == 1
     payload = calls[0]["messages"][-1]["content"]

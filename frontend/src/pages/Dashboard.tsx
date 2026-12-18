@@ -1,11 +1,10 @@
-import { ArrowUpRight, Bell, Clock3, Droplets, Fan, LayoutGrid, List, Pause, Play, Sprout, StepForward, Thermometer, Warehouse } from 'lucide-react'
+import { ArrowUpRight, Bell, ClipboardList, Clock3, Droplets, Fan, LayoutGrid, List, Pause, Play, Sprout, StepForward, Thermometer, Warehouse } from 'lucide-react'
 import { useState } from 'react'
 import { mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
 import type { Alert, Farm, Page, SimState, WorkspaceDashboard, ZoneOverview } from '../api/types'
 import { Badge, Empty, Link, Loading, Notice, PageTitle, Panel, TextLink } from '../components/ui'
 import { GreenhousePreview } from '../components/GreenhousePlan'
-import { FarmBriefing } from '../components/FarmBriefing'
 import { linkToFarm } from '../workspaceRoutes'
 import { alertReading, farmName, houseIndex, orderAlerts, zonePath } from '../farmModel'
 import type { HouseEntry } from '../farmModel'
@@ -13,8 +12,8 @@ import { alertNames, date, number, time, timestamp } from '../format'
 
 type DashboardResource = ReturnType<typeof useResource<WorkspaceDashboard>>
 
-export function Dashboard({ dashboard, farms, allFarms }: {
-  dashboard: DashboardResource; farms: Farm[]; allFarms: boolean
+export function Dashboard({ dashboard, farms, allFarms, showBriefing, showAssistant }: {
+  dashboard: DashboardResource; farms: Farm[]; allFarms: boolean; showBriefing: boolean; showAssistant: boolean
 }) {
   const { data, error, loading, refresh, update } = dashboard
   const actions = useAction()
@@ -45,8 +44,12 @@ export function Dashboard({ dashboard, farms, allFarms }: {
     .sort(orderAlerts).slice(0, 6)
 
   return <>
-    <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} description={allFarms ? undefined : farms[0]?.name} />
-    <FarmBriefing key={allFarms ? 'all' : farms[0]?.id} farm={allFarms ? undefined : farms[0]} farms={farms} />
+    <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} description={allFarms ? undefined : farms[0]?.name}>
+      {(showBriefing || showAssistant) && <>
+        {showBriefing && <Link href="/briefing" className="button"><ClipboardList size={16} aria-hidden="true" />Сводка по ферме</Link>}
+        {showAssistant && <Link href="/assistant" className="button">Открыть дежурного<ArrowUpRight size={16} aria-hidden="true" /></Link>}
+      </>}
+    </PageTitle>
     <Notice message={error} stale={!!data} retry={refresh} />
     <Notice message={actions.error} />
     {loading && <Loading />}

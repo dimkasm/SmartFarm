@@ -8,14 +8,18 @@
 | `/farms/{id}` | Карточка фермы со схемами теплиц и переходами к обзору, ресурсам, событиям и отчётам | `GET /farms`, `GET /dashboard?farm=<id>`, `PATCH /farms/{id}` |
 | `/farm` | Каталог теплиц, создание теплицы, справочник культур и сортов | `GET /farms`, `POST /greenhouses`, `POST/PATCH/DELETE /zones`, `GET/POST/PATCH/DELETE /crops` |
 | `/greenhouses/{id}` | Интерактивный план теплицы, зоны, культуры, срок выращивания и редактор площадей | `GET /farms`, `GET /dashboard`, `PUT /greenhouses/{id}`, команды через `/equipment` |
-| `/profile` | Профиль оператора, настройки оформления и выход | Данные активной сессии |
+| `/profile` | Профиль оператора, настройки ИИ и Telegram, подключение чата, оформление и выход | `GET/PATCH /profile/features`, `GET/DELETE /profile/telegram`, `POST /profile/telegram/link`, `POST /profile/telegram/confirm` |
 | `/appearance` | Светлая, тёмная и системная темы, 10 пробных палитр | Локальные настройки браузера |
-| `/zones/{id}` | Датчики, история, оборудование, посадка и урожай | `GET /zones/{id}`, `GET /zones/{id}/readings`, `PUT /zones/{id}/scenario`, `PATCH /equipment/{id}/mode`, `POST /equipment/{id}/command`, посадки и сборы через `/plantings` |
+| `/zones/{id}` | Датчики, история, оборудование, посадка, урожай и диалог с дежурным по зоне | `GET /zones/{id}`, `GET /zones/{id}/readings`, `PUT /zones/{id}/scenario`, `PATCH /equipment/{id}/mode`, `POST /equipment/{id}/command`, посадки и сборы через `/plantings`, `POST /farms/{id}/assistant` с `zone_id` |
 | `/resources` | Остаток, тарифы, пополнение и журнал | `GET /resources`, `GET /resources/movements`, `POST /resources/water/refill` |
 | `/alerts` | Активные события и история | `GET /alerts`, `POST /alerts/{id}/ack` |
-| `/reports` | Ресурсы за период и урожай за цикл | `GET /reports/zones`, `GET /reports/plantings` |
+| `/reports` | Ресурсы за период, урожай за цикл и опциональный разбор текущего состояния | `GET /reports/zones`, `GET /reports/plantings`, `GET /farms/{id}/briefing` |
+| `/briefing` | Сводка выбранной фермы, фильтр приоритета, ссылки на данные и команды Telegram | `GET /farms/{id}/briefing` |
+| `/assistant` | Диалог по данным фермы, источники и подтверждение действий | `POST /farms/{id}/assistant`, `POST /farms/{id}/assistant/prepare`, `POST /farms/{id}/assistant/execute` |
 
-Сводка доступна на `/` и `/farms/{id}` по кнопке **Сводка по ферме**. Для формирования используется `GET /farms/{id}/briefing`. Ссылки из карточек открывают записи в контексте текущей фермы. [Контракт сводки](farm-briefing.md)
+На обзоре кнопка **Сводка по ферме** ведёт на `/briefing`. Ссылки из сводки и ответов дежурного открывают записи в контексте текущей фермы. [Контракт сводки](farm-briefing.md)
+
+Переключатели в профиле применяются по кнопке **Сохранить**. **ИИ-аватар** открывает раздел «Дежурный» и чат в зоне. **ИИ-отчёты** открывают раздел «Сводка» и кнопку **Сформировать разбор** в отчётах. Меню и кнопки обновляются сразу после сохранения. Обычные отчёты остаются доступны.
 
 На плане теплицы параметры `bed` и `layer` запоминают выбранную зону и слой. Расположение грядок условное. В редакторе можно разделить площадь поровну и вручную скорректировать каждую зону. При разбивке существующие зоны сохраняют ID. Зоны с историей защищены от удаления.
 

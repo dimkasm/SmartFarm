@@ -14,12 +14,13 @@ import { Badge, Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '..
 import { catalogReturn } from '../navigation'
 import { alertReading, orderAlerts, plantingTiming } from '../farmModel'
 import { alertNames, date, number, scenarioNames, timestamp } from '../format'
+import { ZoneAssistant } from './Assistant'
 
 interface IrrigationRecord { started_at: string; ended_at: string | null; mode: EquipmentMode }
 
-export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZone, details, refreshOverview }: {
+export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZone, details, refreshOverview, showAssistant }: {
   id: number; simulatedAt?: string; farm?: Farm; starred: boolean; toggleStar: (id: number) => void; recordZone: (id: number) => void;
-  details: URLSearchParams; refreshOverview: () => void
+  details: URLSearchParams; refreshOverview: () => void; showAssistant: boolean
 }) {
   const path = `/zones/${id}`
   const zone = useResource<ZoneOverview>(path, 2000)
@@ -94,6 +95,7 @@ export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZon
           <a className="inline-link" href="#zone-equipment">Управление оборудованием</a>
         </Panel>
       </div>
+      {farm && showAssistant && <ZoneAssistant key={data.id} farm={farm} zone={data} refresh={refresh} />}
       {otherZones.length > 0 && <nav className="siblings row" aria-label="Другие зоны теплицы"><small>В этой теплице</small>{otherZones.map((item) =>
         <Link key={item.id} className="button compact" href={`/zones/${item.id}`}>{item.name}</Link>)}</nav>}
       <Panel title="События зоны" action={<Link className="text-link" href={`/alerts?zone=${id}`}>Журнал зоны</Link>}>
