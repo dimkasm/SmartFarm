@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { createDemoFarm } from '../src/api/demoFarm'
 import { demoCredentials } from '../src/api/demoCredentials'
 
 async function openDemo(page: Page, path = '/') {
@@ -8,6 +9,28 @@ async function openDemo(page: Page, path = '/') {
   await page.getByLabel('Пароль', { exact: true }).fill(demoCredentials.password)
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 }
+
+test('отчёт демо исключает посадку, завершённую ровно в начале периода', async () => {
+  const farm = createDemoFarm(1, 'Тестовая ферма')
+  const zone = farm.zones.find((item) => item.planting)!
+  const plantingId = zone.planting!.id
+  farm.sim.simulated_at = '2026-01-01T08:05:00Z'
+  const finished = farm.handle(new URL(`http://demo/plantings/${plantingId}/finish`), { method: 'POST' })
+  expect(finished.ok).toBe(true)
+
+  for (const [from, expected] of [
+    ['2026-01-01T08:04:59Z', [plantingId]],
+    ['2026-01-01T08:05:00Z', []],
+    ['2026-01-01T08:05:01Z', []],
+  ] as const) {
+    const url = new URL('http://demo/reports/plantings')
+    url.search = new URLSearchParams({ from, to: '2026-01-01T09:00:00Z', zone_id: String(zone.id) }).toString()
+    const response = farm.handle(url)
+    expect(response.ok).toBe(true)
+    const { items } = await response.json() as { items: { planting_id: number }[] }
+    expect(items.map((item) => item.planting_id)).toEqual(expected)
+  }
+})
 
 test('две одноимённые теплицы, явный контекст и возврат к фильтрам', async ({ page }) => {
   await openDemo(page)

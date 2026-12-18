@@ -138,6 +138,21 @@ def test_reports_are_utc_numeric_and_half_open(api):
     assert all(value == 0 for key, value in empty["totals"].items() if key != "out_of_range_pct")
     assert request(api, "GET", "/reports/plantings", params=unknown) == {"items": []}
 
+def test_planting_report_excludes_completion_at_start(api):
+    request(api, "POST", "/simulation/step", 202, json={})
+    with connect() as db:
+        assert tick(db)
+    planting = request(api, "POST", "/plantings/1/finish", json={})
+    finished = datetime.fromisoformat(planting["finished_at"])
+    for offset, expected in ((-1, [1]), (0, []), (1, [])):
+        params = {
+            "from": (finished + timedelta(seconds=offset)).isoformat(),
+            "to": "2026-01-01T09:00:00Z",
+            "zone_id": 1,
+        }
+        report = request(api, "GET", "/reports/plantings", params=params)
+        assert [row["planting_id"] for row in report["items"]] == expected
+
 
 def test_zone_report_requires_model_clock_for_open_runs(api):
     request(api, "POST", "/simulation/step", 202, json={})
