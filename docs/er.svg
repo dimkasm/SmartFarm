@@ -1,701 +1,422 @@
-<?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1904 1560" width="1904" height="1560" role="img" aria-labelledby="title desc">
-  <title id="title">SmartFarm · 15 предметных таблиц PostgreSQL</title>
-  <desc id="desc">Стрелки ведут от внешнего ключа к родительской таблице. Сплошная линия означает ON DELETE NO ACTION, штриховая — CASCADE. Вопросительный знак означает допустимый NULL.</desc>
-  <defs>
-    <marker id="ordinary" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
-      <path d="M 0 0 L 10 5 0 10 Z" fill="#436483" />
-    </marker>
-    <marker id="cascade" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10">
-      <path d="M 0 0 L 10 5 0 10 Z" fill="#8f4b24" />
-    </marker>
-  </defs>
-  <rect x="0" y="0" width="1904" height="1560" fill="#f4f7fb" />
-  <text x="42" y="54" font-family="DejaVu Sans, Arial, sans-serif" font-size="33" font-weight="700" fill="#15344a" text-anchor="start">SmartFarm   /   Связи предметных данных</text>
-  <text x="1860" y="52" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#25586a" text-anchor="end">PostgreSQL 16      •      15 таблиц      /      101 поле      /      18 FK</text>
-  <text x="42" y="99" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#12314a" text-anchor="start">PK   первичный ключ      FK   внешний ключ      ?   допускает NULL</text>
-  <text x="820" y="99" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#12314a" text-anchor="start">FK → родитель</text>
-  <path d="M 1025 92 H 1086" stroke="#436483" stroke-width="3" stroke-dasharray="none" marker-end="url(#ordinary)" />
-  <text x="1104" y="99" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#12314a" text-anchor="start">ON DELETE NO ACTION  ·  15</text>
-  <path d="M 1465 92 H 1526" stroke="#8f4b24" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#cascade)" />
-  <text x="1544" y="99" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="400" fill="#12314a" text-anchor="start">ON DELETE CASCADE  ·  3</text>
-  <g class="edge" data-fk="simulation_state_farm_id_fkey" data-delete="NO ACTION">
-    <title>simulation_state.farm_id → farms.id · ON DELETE NO ACTION</title>
-    <path d="M 445 245 L 511 245" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="445" cy="245" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="resource_balances_farm_id_fkey" data-delete="NO ACTION">
-    <title>resource_balances.farm_id → farms.id · ON DELETE NO ACTION</title>
-    <path d="M 445 550 L 476 550 L 476 320 L 511 320" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="445" cy="550" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="greenhouses_farm_id_fkey" data-delete="NO ACTION">
-    <title>greenhouses.farm_id → farms.id · ON DELETE NO ACTION</title>
-    <path d="M 716 426 L 716 358" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="716" cy="426" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="alerts_farm_id_fkey" data-delete="NO ACTION">
-    <title>alerts.farm_id → farms.id · ON DELETE NO ACTION</title>
-    <path d="M 986 275 L 920 275" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="986" cy="275" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="alerts_zone_id_fkey" data-delete="NO ACTION">
-    <title>alerts.zone_id → zones.id · ON DELETE NO ACTION</title>
-    <path d="M 1190 505 L 1190 575" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="1190" cy="505" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="resource_movements_farm_id_fkey" data-delete="NO ACTION">
-    <title>resource_movements.farm_id → farms.id · ON DELETE NO ACTION</title>
-    <path d="M 1660 185 L 1660 142 L 715 142 L 715 182" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="1660" cy="185" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="resource_movements_run_id_fkey" data-delete="NO ACTION">
-    <title>resource_movements.run_id → equipment_runs.id · ON DELETE NO ACTION</title>
-    <path d="M 1861 305 L 1885 305 L 1885 965 L 1864 965" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="1861" cy="305" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="zones_greenhouse_id_fkey" data-delete="NO ACTION">
-    <title>zones.greenhouse_id → greenhouses.id · ON DELETE NO ACTION</title>
-    <path d="M 986 668 L 947 668 L 947 515 L 920 515" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="986" cy="668" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="zone_state_zone_id_fkey" data-delete="CASCADE">
-    <title>zone_state.zone_id → zones.id · ON DELETE CASCADE</title>
-    <path d="M 917 769 L 941 769 L 941 710 L 983 710" fill="none" stroke="#8f4b24" stroke-width="3" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#cascade)" />
-    <circle cx="917" cy="769" r="5" fill="#8f4b24" />
-  </g>
-  <g class="edge" data-fk="plantings_zone_id_fkey" data-delete="NO ACTION">
-    <title>plantings.zone_id → zones.id · ON DELETE NO ACTION</title>
-    <path d="M 917 1068 L 963 1068 L 963 796 L 1030 796 L 1030 751" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="917" cy="1068" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="plantings_crop_id_fkey" data-delete="NO ACTION">
-    <title>plantings.crop_id → crops.id · ON DELETE NO ACTION</title>
-    <path d="M 514 1098 L 475 1098 L 475 1010 L 448 1010" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="514" cy="1098" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="harvests_planting_id_fkey" data-delete="NO ACTION">
-    <title>harvests.planting_id → plantings.id · ON DELETE NO ACTION</title>
-    <path d="M 445 1240 L 511 1240" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="445" cy="1240" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="sensors_zone_id_fkey" data-delete="CASCADE">
-    <title>sensors.zone_id → zones.id · ON DELETE CASCADE</title>
-    <path d="M 1188 907 L 1188 751" fill="none" stroke="#8f4b24" stroke-width="3" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#cascade)" />
-    <circle cx="1188" cy="907" r="5" fill="#8f4b24" />
-  </g>
-  <g class="edge" data-fk="sensor_readings_sensor_id_fkey" data-delete="NO ACTION">
-    <title>sensor_readings.sensor_id → sensors.id · ON DELETE NO ACTION</title>
-    <path d="M 1188 1160 L 1188 1080" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="1188" cy="1160" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="sensor_readings_planting_id_fkey" data-delete="NO ACTION">
-    <title>sensor_readings.planting_id → plantings.id · ON DELETE NO ACTION</title>
-    <path d="M 986 1280 L 920 1280" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="986" cy="1280" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="equipment_zone_id_fkey" data-delete="CASCADE">
-    <title>equipment.zone_id → zones.id · ON DELETE CASCADE</title>
-    <path d="M 1458 668 L 1392 668" fill="none" stroke="#8f4b24" stroke-width="3" stroke-linejoin="round" stroke-dasharray="8 5" marker-end="url(#cascade)" />
-    <circle cx="1458" cy="668" r="5" fill="#8f4b24" />
-  </g>
-  <g class="edge" data-fk="equipment_runs_equipment_id_fkey" data-delete="NO ACTION">
-    <title>equipment_runs.equipment_id → equipment.id · ON DELETE NO ACTION</title>
-    <path d="M 1660 907 L 1660 841" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="1660" cy="907" r="5" fill="#436483" />
-  </g>
-  <g class="edge" data-fk="equipment_runs_planting_id_fkey" data-delete="NO ACTION">
-    <title>equipment_runs.planting_id → plantings.id · ON DELETE NO ACTION</title>
-    <path d="M 1660 1197 L 1660 1434 L 920 1434" fill="none" stroke="#436483" stroke-width="3" stroke-linejoin="round" stroke-dasharray="none" marker-end="url(#ordinary)" />
-    <circle cx="1660" cy="1197" r="5" fill="#436483" />
-  </g>
-  <g class="node" data-table="simulation_state">
-    <title>simulation_state</title>
-    <rect x="42" y="185" width="403" height="260" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="42" y="185" width="403" height="45" rx="12" fill="#234b79" />
-    <rect x="42" y="216" width="403" height="14" fill="#234b79" />
-    <text x="56" y="215" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">simulation_state</text>
-    <g data-field="farm_id" data-type="bigint" data-null="0" data-key="PK/FK">
-      <text x="52" y="250" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">PK/FK</text>
-      <text x="103" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">farm_id</text>
-      <text x="434" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="simulated_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <rect x="44" y="260" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">simulated_at</text>
-      <text x="434" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="mode" data-type="text" data-null="0" data-key="">
-      <text x="103" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">mode</text>
-      <text x="434" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="pending_step" data-type="boolean" data-null="0" data-key="">
-      <rect x="44" y="320" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">pending_step</text>
-      <text x="434" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">boolean</text>
-    </g>
-    <g data-field="seed" data-type="bigint" data-null="0" data-key="">
-      <text x="103" y="371" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">seed</text>
-      <text x="434" y="371" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="tick_no" data-type="bigint" data-null="0" data-key="">
-      <rect x="44" y="380" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="401" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">tick_no</text>
-      <text x="434" y="401" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="heartbeat_at" data-type="timestamp with time zone" data-null="1" data-key="">
-      <text x="103" y="431" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">heartbeat_at?</text>
-      <text x="434" y="431" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-  </g>
-  <g class="node" data-table="resource_balances">
-    <title>resource_balances</title>
-    <rect x="42" y="490" width="403" height="110" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="42" y="490" width="403" height="45" rx="12" fill="#563e79" />
-    <rect x="42" y="521" width="403" height="14" fill="#563e79" />
-    <text x="56" y="520" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">resource_balances</text>
-    <g data-field="farm_id" data-type="bigint" data-null="0" data-key="PK/FK">
-      <text x="52" y="555" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">PK/FK</text>
-      <text x="103" y="556" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">farm_id</text>
-      <text x="434" y="556" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="water_l" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="44" y="565" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="586" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">water_l</text>
-      <text x="434" y="586" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="crops">
-    <title>crops</title>
-    <rect x="42" y="677" width="403" height="380" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="42" y="677" width="403" height="45" rx="12" fill="#6d4932" />
-    <rect x="42" y="708" width="403" height="14" fill="#6d4932" />
-    <text x="56" y="707" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">crops</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="52" y="742" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d4932" text-anchor="start">PK</text>
-      <text x="103" y="743" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="434" y="743" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="name" data-type="text" data-null="0" data-key="">
-      <rect x="44" y="752" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="773" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">name</text>
-      <text x="434" y="773" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="growth_days" data-type="integer" data-null="0" data-key="">
-      <text x="103" y="803" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">growth_days</text>
-      <text x="434" y="803" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">integer</text>
-    </g>
-    <g data-field="yield_kg_m2" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="44" y="812" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="833" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">yield_kg_m2</text>
-      <text x="434" y="833" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_min" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="103" y="863" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_min</text>
-      <text x="434" y="863" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_target" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="44" y="872" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="893" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_target</text>
-      <text x="434" y="893" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_max" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="103" y="923" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_max</text>
-      <text x="434" y="923" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="temp_min" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="44" y="932" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="953" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temp_min</text>
-      <text x="434" y="953" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="temp_target" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="103" y="983" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temp_target</text>
-      <text x="434" y="983" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="temp_max" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="44" y="992" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="1013" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temp_max</text>
-      <text x="434" y="1013" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="crop_type" data-type="text" data-null="0" data-key="">
-      <text x="103" y="1043" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">crop_type</text>
-      <text x="434" y="1043" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-  </g>
-  <g class="node" data-table="harvests">
-    <title>harvests</title>
-    <rect x="42" y="1150" width="403" height="200" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="42" y="1150" width="403" height="45" rx="12" fill="#6d4932" />
-    <rect x="42" y="1181" width="403" height="14" fill="#6d4932" />
-    <text x="56" y="1180" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">harvests</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="52" y="1215" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d4932" text-anchor="start">PK</text>
-      <text x="103" y="1216" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="434" y="1216" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="planting_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="44" y="1225" width="399" height="30" fill="#f3f7fa" />
-      <text x="52" y="1245" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d4932" text-anchor="start">FK</text>
-      <text x="103" y="1246" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">planting_id</text>
-      <text x="434" y="1246" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="harvested_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <text x="103" y="1276" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">harvested_at</text>
-      <text x="434" y="1276" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="total_kg" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="44" y="1285" width="399" height="30" fill="#f3f7fa" />
-      <text x="103" y="1306" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">total_kg</text>
-      <text x="434" y="1306" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="waste_kg" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="103" y="1336" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">waste_kg</text>
-      <text x="434" y="1336" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="farms">
-    <title>farms</title>
-    <rect x="514" y="185" width="403" height="170" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="514" y="185" width="403" height="45" rx="12" fill="#105a57" />
-    <rect x="514" y="216" width="403" height="14" fill="#105a57" />
-    <text x="528" y="215" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">farms</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="524" y="250" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#105a57" text-anchor="start">PK</text>
-      <text x="575" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="906" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="name" data-type="text" data-null="0" data-key="">
-      <rect x="516" y="260" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">name</text>
-      <text x="906" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="water_price_per_l" data-type="numeric(16,4)" data-null="0" data-key="">
-      <text x="575" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">water_price_per_l</text>
-      <text x="906" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(16,4)</text>
-    </g>
-    <g data-field="energy_price_per_kwh" data-type="numeric(16,4)" data-null="0" data-key="">
-      <rect x="516" y="320" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">energy_price_per_kwh</text>
-      <text x="906" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(16,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="greenhouses">
-    <title>greenhouses</title>
-    <rect x="514" y="426" width="403" height="200" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="514" y="426" width="403" height="45" rx="12" fill="#105a57" />
-    <rect x="514" y="457" width="403" height="14" fill="#105a57" />
-    <text x="528" y="456" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">greenhouses</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="524" y="491" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#105a57" text-anchor="start">PK</text>
-      <text x="575" y="492" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="906" y="492" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="farm_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="516" y="501" width="399" height="30" fill="#f3f7fa" />
-      <text x="524" y="521" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#105a57" text-anchor="start">FK</text>
-      <text x="575" y="522" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">farm_id</text>
-      <text x="906" y="522" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="name" data-type="text" data-null="0" data-key="">
-      <text x="575" y="552" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">name</text>
-      <text x="906" y="552" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="area_m2" data-type="numeric(14,4)" data-null="1" data-key="">
-      <rect x="516" y="561" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="582" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">area_m2?</text>
-      <text x="906" y="582" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="layout_version" data-type="integer" data-null="0" data-key="">
-      <text x="575" y="612" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">layout_version</text>
-      <text x="906" y="612" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">integer</text>
-    </g>
-  </g>
-  <g class="node" data-table="zone_state">
-    <title>zone_state</title>
-    <rect x="514" y="709" width="403" height="200" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="514" y="709" width="403" height="45" rx="12" fill="#105a57" />
-    <rect x="514" y="740" width="403" height="14" fill="#105a57" />
-    <text x="528" y="739" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">zone_state</text>
-    <g data-field="zone_id" data-type="bigint" data-null="0" data-key="PK/FK">
-      <text x="524" y="774" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#105a57" text-anchor="start">PK/FK</text>
-      <text x="575" y="775" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">zone_id</text>
-      <text x="906" y="775" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="temperature_c" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="516" y="784" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="805" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temperature_c</text>
-      <text x="906" y="805" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_pct" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="575" y="835" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_pct</text>
-      <text x="906" y="835" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="scenario" data-type="text" data-null="0" data-key="">
-      <rect x="516" y="844" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="865" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">scenario</text>
-      <text x="906" y="865" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="scenario_applied" data-type="text" data-null="0" data-key="">
-      <text x="575" y="895" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">scenario_applied</text>
-      <text x="906" y="895" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-  </g>
-  <g class="node" data-table="plantings">
-    <title>plantings</title>
-    <rect x="514" y="978" width="403" height="530" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="514" y="978" width="403" height="45" rx="12" fill="#6d4932" />
-    <rect x="514" y="1009" width="403" height="14" fill="#6d4932" />
-    <text x="528" y="1008" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">plantings</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="524" y="1043" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d4932" text-anchor="start">PK</text>
-      <text x="575" y="1044" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="906" y="1044" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="zone_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="516" y="1053" width="399" height="30" fill="#f3f7fa" />
-      <text x="524" y="1073" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d4932" text-anchor="start">FK</text>
-      <text x="575" y="1074" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">zone_id</text>
-      <text x="906" y="1074" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="crop_id" data-type="bigint" data-null="0" data-key="FK">
-      <text x="524" y="1103" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#6d4932" text-anchor="start">FK</text>
-      <text x="575" y="1104" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">crop_id</text>
-      <text x="906" y="1104" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="quantity" data-type="integer" data-null="0" data-key="">
-      <rect x="516" y="1113" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1134" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">quantity</text>
-      <text x="906" y="1134" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">integer</text>
-    </g>
-    <g data-field="planted_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <text x="575" y="1164" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">planted_at</text>
-      <text x="906" y="1164" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="expected_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <rect x="516" y="1173" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1194" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">expected_at</text>
-      <text x="906" y="1194" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="finished_at" data-type="timestamp with time zone" data-null="1" data-key="">
-      <text x="575" y="1224" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">finished_at?</text>
-      <text x="906" y="1224" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="status" data-type="text" data-null="0" data-key="">
-      <rect x="516" y="1233" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1254" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">status</text>
-      <text x="906" y="1254" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="expected_kg" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="575" y="1284" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">expected_kg</text>
-      <text x="906" y="1284" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="area_m2_snapshot" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="516" y="1293" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1314" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">area_m2_snapshot</text>
-      <text x="906" y="1314" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_min" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="575" y="1344" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_min</text>
-      <text x="906" y="1344" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_target" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="516" y="1353" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1374" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_target</text>
-      <text x="906" y="1374" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="moisture_max" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="575" y="1404" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">moisture_max</text>
-      <text x="906" y="1404" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="temp_min" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="516" y="1413" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1434" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temp_min</text>
-      <text x="906" y="1434" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="temp_target" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="575" y="1464" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temp_target</text>
-      <text x="906" y="1464" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="temp_max" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="516" y="1473" width="399" height="30" fill="#f3f7fa" />
-      <text x="575" y="1494" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">temp_max</text>
-      <text x="906" y="1494" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="alerts">
-    <title>alerts</title>
-    <rect x="986" y="185" width="403" height="320" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="986" y="185" width="403" height="45" rx="12" fill="#234b79" />
-    <rect x="986" y="216" width="403" height="14" fill="#234b79" />
-    <text x="1000" y="215" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">alerts</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="996" y="250" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">PK</text>
-      <text x="1047" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1378" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="farm_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="988" y="260" width="399" height="30" fill="#f3f7fa" />
-      <text x="996" y="280" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">FK</text>
-      <text x="1047" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">farm_id</text>
-      <text x="1378" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="zone_id" data-type="bigint" data-null="1" data-key="FK">
-      <text x="996" y="310" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">FK</text>
-      <text x="1047" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">zone_id?</text>
-      <text x="1378" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="code" data-type="text" data-null="0" data-key="">
-      <rect x="988" y="320" width="399" height="30" fill="#f3f7fa" />
-      <text x="1047" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">code</text>
-      <text x="1378" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="severity" data-type="text" data-null="0" data-key="">
-      <text x="1047" y="371" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">severity</text>
-      <text x="1378" y="371" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="status" data-type="text" data-null="0" data-key="">
-      <rect x="988" y="380" width="399" height="30" fill="#f3f7fa" />
-      <text x="1047" y="401" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">status</text>
-      <text x="1378" y="401" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="opened_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <text x="1047" y="431" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">opened_at</text>
-      <text x="1378" y="431" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="acknowledged_at" data-type="timestamp with time zone" data-null="1" data-key="">
-      <rect x="988" y="440" width="399" height="30" fill="#f3f7fa" />
-      <text x="1047" y="461" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">acknowledged_at?</text>
-      <text x="1378" y="461" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="resolved_at" data-type="timestamp with time zone" data-null="1" data-key="">
-      <text x="1047" y="491" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">resolved_at?</text>
-      <text x="1378" y="491" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-  </g>
-  <g class="node" data-table="zones">
-    <title>zones</title>
-    <rect x="986" y="578" width="403" height="170" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="986" y="578" width="403" height="45" rx="12" fill="#105a57" />
-    <rect x="986" y="609" width="403" height="14" fill="#105a57" />
-    <text x="1000" y="608" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">zones</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="996" y="643" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#105a57" text-anchor="start">PK</text>
-      <text x="1047" y="644" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1378" y="644" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="greenhouse_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="988" y="653" width="399" height="30" fill="#f3f7fa" />
-      <text x="996" y="673" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#105a57" text-anchor="start">FK</text>
-      <text x="1047" y="674" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">greenhouse_id</text>
-      <text x="1378" y="674" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="name" data-type="text" data-null="0" data-key="">
-      <text x="1047" y="704" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">name</text>
-      <text x="1378" y="704" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="area_m2" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="988" y="713" width="399" height="30" fill="#f3f7fa" />
-      <text x="1047" y="734" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">area_m2</text>
-      <text x="1378" y="734" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="sensors">
-    <title>sensors</title>
-    <rect x="986" y="907" width="403" height="170" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="986" y="907" width="403" height="45" rx="12" fill="#234b79" />
-    <rect x="986" y="938" width="403" height="14" fill="#234b79" />
-    <text x="1000" y="937" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">sensors</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="996" y="972" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">PK</text>
-      <text x="1047" y="973" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1378" y="973" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="zone_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="988" y="982" width="399" height="30" fill="#f3f7fa" />
-      <text x="996" y="1002" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">FK</text>
-      <text x="1047" y="1003" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">zone_id</text>
-      <text x="1378" y="1003" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="kind" data-type="text" data-null="0" data-key="">
-      <text x="1047" y="1033" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">kind</text>
-      <text x="1378" y="1033" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="status" data-type="text" data-null="0" data-key="">
-      <rect x="988" y="1042" width="399" height="30" fill="#f3f7fa" />
-      <text x="1047" y="1063" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">status</text>
-      <text x="1378" y="1063" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-  </g>
-  <g class="node" data-table="sensor_readings">
-    <title>sensor_readings</title>
-    <rect x="986" y="1160" width="403" height="200" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="986" y="1160" width="403" height="45" rx="12" fill="#234b79" />
-    <rect x="986" y="1191" width="403" height="14" fill="#234b79" />
-    <text x="1000" y="1190" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">sensor_readings</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="996" y="1225" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">PK</text>
-      <text x="1047" y="1226" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1378" y="1226" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="sensor_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="988" y="1235" width="399" height="30" fill="#f3f7fa" />
-      <text x="996" y="1255" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">FK</text>
-      <text x="1047" y="1256" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">sensor_id</text>
-      <text x="1378" y="1256" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="planting_id" data-type="bigint" data-null="1" data-key="FK">
-      <text x="996" y="1285" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#234b79" text-anchor="start">FK</text>
-      <text x="1047" y="1286" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">planting_id?</text>
-      <text x="1378" y="1286" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="measured_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <rect x="988" y="1295" width="399" height="30" fill="#f3f7fa" />
-      <text x="1047" y="1316" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">measured_at</text>
-      <text x="1378" y="1316" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="value" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="1047" y="1346" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">value</text>
-      <text x="1378" y="1346" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="resource_movements">
-    <title>resource_movements</title>
-    <rect x="1458" y="185" width="403" height="320" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="1458" y="185" width="403" height="45" rx="12" fill="#563e79" />
-    <rect x="1458" y="216" width="403" height="14" fill="#563e79" />
-    <text x="1472" y="215" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">resource_movements</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="1468" y="250" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">PK</text>
-      <text x="1519" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1850" y="251" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="farm_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="1460" y="260" width="399" height="30" fill="#f3f7fa" />
-      <text x="1468" y="280" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">FK</text>
-      <text x="1519" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">farm_id</text>
-      <text x="1850" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="run_id" data-type="bigint" data-null="1" data-key="FK">
-      <text x="1468" y="310" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">FK</text>
-      <text x="1519" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">run_id?</text>
-      <text x="1850" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="kind" data-type="text" data-null="0" data-key="">
-      <rect x="1460" y="320" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">kind</text>
-      <text x="1850" y="341" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="direction" data-type="text" data-null="0" data-key="">
-      <text x="1519" y="371" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">direction</text>
-      <text x="1850" y="371" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="quantity" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="1460" y="380" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="401" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">quantity</text>
-      <text x="1850" y="401" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="unit_price" data-type="numeric(16,4)" data-null="0" data-key="">
-      <text x="1519" y="431" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">unit_price</text>
-      <text x="1850" y="431" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(16,4)</text>
-    </g>
-    <g data-field="occurred_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <rect x="1460" y="440" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="461" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">occurred_at</text>
-      <text x="1850" y="461" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="operation_key" data-type="text" data-null="0" data-key="">
-      <text x="1519" y="491" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">operation_key</text>
-      <text x="1850" y="491" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-  </g>
-  <g class="node" data-table="equipment">
-    <title>equipment</title>
-    <rect x="1458" y="578" width="403" height="260" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="1458" y="578" width="403" height="45" rx="12" fill="#563e79" />
-    <rect x="1458" y="609" width="403" height="14" fill="#563e79" />
-    <text x="1472" y="608" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">equipment</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="1468" y="643" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">PK</text>
-      <text x="1519" y="644" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1850" y="644" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="zone_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="1460" y="653" width="399" height="30" fill="#f3f7fa" />
-      <text x="1468" y="673" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">FK</text>
-      <text x="1519" y="674" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">zone_id</text>
-      <text x="1850" y="674" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="kind" data-type="text" data-null="0" data-key="">
-      <text x="1519" y="704" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">kind</text>
-      <text x="1850" y="704" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="mode" data-type="text" data-null="0" data-key="">
-      <rect x="1460" y="713" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="734" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">mode</text>
-      <text x="1850" y="734" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="manual_requested" data-type="boolean" data-null="0" data-key="">
-      <text x="1519" y="764" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">manual_requested</text>
-      <text x="1850" y="764" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">boolean</text>
-    </g>
-    <g data-field="power_kw" data-type="numeric(14,4)" data-null="0" data-key="">
-      <rect x="1460" y="773" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="794" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">power_kw</text>
-      <text x="1850" y="794" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-    <g data-field="flow_l_min" data-type="numeric(14,4)" data-null="0" data-key="">
-      <text x="1519" y="824" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">flow_l_min</text>
-      <text x="1850" y="824" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">numeric(14,4)</text>
-    </g>
-  </g>
-  <g class="node" data-table="equipment_runs">
-    <title>equipment_runs</title>
-    <rect x="1458" y="907" width="403" height="290" rx="12" fill="white" stroke="#a3b7c8" stroke-width="1.5" />
-    <rect x="1458" y="907" width="403" height="45" rx="12" fill="#563e79" />
-    <rect x="1458" y="938" width="403" height="14" fill="#563e79" />
-    <text x="1472" y="937" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="white" text-anchor="start">equipment_runs</text>
-    <g data-field="id" data-type="bigint" data-null="0" data-key="PK">
-      <text x="1468" y="972" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">PK</text>
-      <text x="1519" y="973" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">id</text>
-      <text x="1850" y="973" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="equipment_id" data-type="bigint" data-null="0" data-key="FK">
-      <rect x="1460" y="982" width="399" height="30" fill="#f3f7fa" />
-      <text x="1468" y="1002" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">FK</text>
-      <text x="1519" y="1003" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">equipment_id</text>
-      <text x="1850" y="1003" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="planting_id" data-type="bigint" data-null="0" data-key="FK">
-      <text x="1468" y="1032" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" font-weight="700" fill="#563e79" text-anchor="start">FK</text>
-      <text x="1519" y="1033" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">planting_id</text>
-      <text x="1850" y="1033" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">bigint</text>
-    </g>
-    <g data-field="mode" data-type="text" data-null="0" data-key="">
-      <rect x="1460" y="1042" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="1063" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">mode</text>
-      <text x="1850" y="1063" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="started_at" data-type="timestamp with time zone" data-null="0" data-key="">
-      <text x="1519" y="1093" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">started_at</text>
-      <text x="1850" y="1093" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="ended_at" data-type="timestamp with time zone" data-null="1" data-key="">
-      <rect x="1460" y="1102" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="1123" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">ended_at?</text>
-      <text x="1850" y="1123" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">timestamptz</text>
-    </g>
-    <g data-field="start_reason" data-type="text" data-null="0" data-key="">
-      <text x="1519" y="1153" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">start_reason</text>
-      <text x="1850" y="1153" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-    <g data-field="end_reason" data-type="text" data-null="1" data-key="">
-      <rect x="1460" y="1162" width="399" height="30" fill="#f3f7fa" />
-      <text x="1519" y="1183" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="400" fill="#12314a" text-anchor="start">end_reason?</text>
-      <text x="1850" y="1183" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" font-weight="400" fill="#3b586e" text-anchor="end">text</text>
-    </g>
-  </g>
-  <text x="42" y="1415" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#15344a" text-anchor="start">Как читать связи</text>
-  <text x="42" y="1453" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#12314a" text-anchor="start">FK: у родителя 0…N дочерних строк.</text>
-  <text x="42" y="1488" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#12314a" text-anchor="start">PK/FK: не больше одной.</text>
-  <text x="986" y="1501" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="400" fill="#12314a" text-anchor="start">Служебные таблицы вне схемы. Снимки посадки и тарифы хранятся в истории.</text>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 12.2.1 (20241206.2353)
+ -->
+<!-- Title: SmartFarm Pages: 1 -->
+<svg width="1094pt" height="1324pt"
+ viewBox="0.00 0.00 1093.50 1324.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 1320)">
+<title>SmartFarm</title>
+<polygon fill="#ffffff" stroke="none" points="-4,4 -4,-1320 1089.5,-1320 1089.5,4 -4,4"/>
+<!-- alerts -->
+<g id="node1" class="node">
+<title>alerts</title>
+<polygon fill="#e3efe7" stroke="none" points="560.5,-1295 560.5,-1315 711.5,-1315 711.5,-1295 560.5,-1295"/>
+<text text-anchor="start" x="623.25" y="-1302.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">alerts</text>
+<text text-anchor="start" x="564.5" y="-1281.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="653.5" y="-1281.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="564.5" y="-1261.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK farm_id</text>
+<text text-anchor="start" x="653.5" y="-1261.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="564.5" y="-1241.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK zone_id?</text>
+<text text-anchor="start" x="653.5" y="-1241.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="564.5" y="-1221.5" font-family="Helvetica,sans-Serif" font-size="10.00">code</text>
+<text text-anchor="start" x="653.5" y="-1221.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="564.5" y="-1201.5" font-family="Helvetica,sans-Serif" font-size="10.00">severity</text>
+<text text-anchor="start" x="653.5" y="-1201.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="564.5" y="-1181.5" font-family="Helvetica,sans-Serif" font-size="10.00">status</text>
+<text text-anchor="start" x="653.5" y="-1181.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="564.5" y="-1161.5" font-family="Helvetica,sans-Serif" font-size="10.00">opened_at</text>
+<text text-anchor="start" x="653.5" y="-1161.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="564.5" y="-1141.5" font-family="Helvetica,sans-Serif" font-size="10.00">acknowledged_at?</text>
+<text text-anchor="start" x="653.5" y="-1141.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="564.5" y="-1121.5" font-family="Helvetica,sans-Serif" font-size="10.00">resolved_at?</text>
+<text text-anchor="start" x="653.5" y="-1121.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<polygon fill="none" stroke="#a5b6ad" points="559.5,-1114 559.5,-1316 712.5,-1316 712.5,-1114 559.5,-1114"/>
+</g>
+<!-- crops -->
+<g id="node2" class="node">
+<title>crops</title>
+<polygon fill="#e3efe7" stroke="none" points="387.12,-587 387.12,-607 505.12,-607 505.12,-587 387.12,-587"/>
+<text text-anchor="start" x="433" y="-594.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">crops</text>
+<text text-anchor="start" x="391.12" y="-573.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="466.62" y="-573.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="391.12" y="-553.5" font-family="Helvetica,sans-Serif" font-size="10.00">name</text>
+<text text-anchor="start" x="466.62" y="-553.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="391.12" y="-533.5" font-family="Helvetica,sans-Serif" font-size="10.00">growth_days</text>
+<text text-anchor="start" x="466.62" y="-533.5" font-family="Helvetica,sans-Serif" font-size="10.00">integer</text>
+<text text-anchor="start" x="391.12" y="-513.5" font-family="Helvetica,sans-Serif" font-size="10.00">yield_kg_m2</text>
+<text text-anchor="start" x="466.62" y="-513.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="391.12" y="-493.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_min</text>
+<text text-anchor="start" x="466.62" y="-493.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="391.12" y="-473.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_target</text>
+<text text-anchor="start" x="466.62" y="-473.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="391.12" y="-453.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_max</text>
+<text text-anchor="start" x="466.62" y="-453.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="391.12" y="-433.5" font-family="Helvetica,sans-Serif" font-size="10.00">temp_min</text>
+<text text-anchor="start" x="466.62" y="-433.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="391.12" y="-413.5" font-family="Helvetica,sans-Serif" font-size="10.00">temp_target</text>
+<text text-anchor="start" x="466.62" y="-413.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="391.12" y="-393.5" font-family="Helvetica,sans-Serif" font-size="10.00">temp_max</text>
+<text text-anchor="start" x="466.62" y="-393.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="386.12,-386 386.12,-608 506.12,-608 506.12,-386 386.12,-386"/>
+</g>
+<!-- plantings -->
+<g id="node8" class="node">
+<title>plantings</title>
+<polygon fill="#e3efe7" stroke="none" points="559.75,-627 559.75,-647 712.25,-647 712.25,-627 559.75,-627"/>
+<text text-anchor="start" x="614.25" y="-634.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">plantings</text>
+<text text-anchor="start" x="563.75" y="-613.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="654.25" y="-613.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="563.75" y="-593.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK zone_id</text>
+<text text-anchor="start" x="654.25" y="-593.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="563.75" y="-573.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK crop_id</text>
+<text text-anchor="start" x="654.25" y="-573.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="563.75" y="-553.5" font-family="Helvetica,sans-Serif" font-size="10.00">quantity</text>
+<text text-anchor="start" x="654.25" y="-553.5" font-family="Helvetica,sans-Serif" font-size="10.00">integer</text>
+<text text-anchor="start" x="563.75" y="-533.5" font-family="Helvetica,sans-Serif" font-size="10.00">planted_at</text>
+<text text-anchor="start" x="654.25" y="-533.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="563.75" y="-513.5" font-family="Helvetica,sans-Serif" font-size="10.00">expected_at</text>
+<text text-anchor="start" x="654.25" y="-513.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="563.75" y="-493.5" font-family="Helvetica,sans-Serif" font-size="10.00">finished_at?</text>
+<text text-anchor="start" x="654.25" y="-493.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="563.75" y="-473.5" font-family="Helvetica,sans-Serif" font-size="10.00">status</text>
+<text text-anchor="start" x="654.25" y="-473.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="563.75" y="-453.5" font-family="Helvetica,sans-Serif" font-size="10.00">expected_kg</text>
+<text text-anchor="start" x="654.25" y="-453.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-433.5" font-family="Helvetica,sans-Serif" font-size="10.00">area_m2_snapshot</text>
+<text text-anchor="start" x="654.25" y="-433.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-413.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_min</text>
+<text text-anchor="start" x="654.25" y="-413.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-393.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_target</text>
+<text text-anchor="start" x="654.25" y="-393.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-373.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_max</text>
+<text text-anchor="start" x="654.25" y="-373.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-353.5" font-family="Helvetica,sans-Serif" font-size="10.00">temp_min</text>
+<text text-anchor="start" x="654.25" y="-353.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-333.5" font-family="Helvetica,sans-Serif" font-size="10.00">temp_target</text>
+<text text-anchor="start" x="654.25" y="-333.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="563.75" y="-313.5" font-family="Helvetica,sans-Serif" font-size="10.00">temp_max</text>
+<text text-anchor="start" x="654.25" y="-313.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="558.75,-306 558.75,-648 713.25,-648 713.25,-306 558.75,-306"/>
+</g>
+<!-- crops&#45;&gt;plantings -->
+<g id="edge8" class="edge">
+<title>crops:e&#45;&gt;plantings:w</title>
+<path fill="none" stroke="#72867c" d="M463.62,-577C503.26,-577 515.03,-577 551.18,-577"/>
+<polygon fill="#72867c" stroke="#72867c" points="550.74,-579.28 557.24,-577 550.74,-574.73 550.74,-579.28"/>
+</g>
+<!-- equipment -->
+<g id="node3" class="node">
+<title>equipment</title>
+<polygon fill="#e3efe7" stroke="none" points="571,-1073 571,-1093 701,-1093 701,-1073 571,-1073"/>
+<text text-anchor="start" x="611.25" y="-1080.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">equipment</text>
+<text text-anchor="start" x="575" y="-1059.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="662.5" y="-1059.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="575" y="-1039.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK zone_id</text>
+<text text-anchor="start" x="662.5" y="-1039.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="575" y="-1019.5" font-family="Helvetica,sans-Serif" font-size="10.00">kind</text>
+<text text-anchor="start" x="662.5" y="-1019.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="575" y="-999.5" font-family="Helvetica,sans-Serif" font-size="10.00">mode</text>
+<text text-anchor="start" x="662.5" y="-999.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="575" y="-979.5" font-family="Helvetica,sans-Serif" font-size="10.00">manual_requested</text>
+<text text-anchor="start" x="662.5" y="-979.5" font-family="Helvetica,sans-Serif" font-size="10.00">boolean</text>
+<text text-anchor="start" x="575" y="-959.5" font-family="Helvetica,sans-Serif" font-size="10.00">power_kw</text>
+<text text-anchor="start" x="662.5" y="-959.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="575" y="-939.5" font-family="Helvetica,sans-Serif" font-size="10.00">flow_l_min</text>
+<text text-anchor="start" x="662.5" y="-939.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="570,-932 570,-1094 702,-1094 702,-932 570,-932"/>
+</g>
+<!-- equipment_runs -->
+<g id="node4" class="node">
+<title>equipment_runs</title>
+<polygon fill="#e3efe7" stroke="none" points="761.25,-930 761.25,-950 904.75,-950 904.75,-930 761.25,-930"/>
+<text text-anchor="start" x="795.12" y="-937.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">equipment_runs</text>
+<text text-anchor="start" x="765.25" y="-916.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="846.75" y="-916.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="765.25" y="-896.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK equipment_id</text>
+<text text-anchor="start" x="846.75" y="-896.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="765.25" y="-876.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK planting_id</text>
+<text text-anchor="start" x="846.75" y="-876.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="765.25" y="-856.5" font-family="Helvetica,sans-Serif" font-size="10.00">mode</text>
+<text text-anchor="start" x="846.75" y="-856.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="765.25" y="-836.5" font-family="Helvetica,sans-Serif" font-size="10.00">started_at</text>
+<text text-anchor="start" x="846.75" y="-836.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="765.25" y="-816.5" font-family="Helvetica,sans-Serif" font-size="10.00">ended_at?</text>
+<text text-anchor="start" x="846.75" y="-816.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="765.25" y="-796.5" font-family="Helvetica,sans-Serif" font-size="10.00">start_reason</text>
+<text text-anchor="start" x="846.75" y="-796.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="765.25" y="-776.5" font-family="Helvetica,sans-Serif" font-size="10.00">end_reason?</text>
+<text text-anchor="start" x="846.75" y="-776.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<polygon fill="none" stroke="#a5b6ad" points="760.25,-769 760.25,-951 905.75,-951 905.75,-769 760.25,-769"/>
+</g>
+<!-- equipment&#45;&gt;equipment_runs -->
+<g id="edge4" class="edge">
+<title>equipment:e&#45;&gt;equipment_runs:w</title>
+<path fill="none" stroke="#72867c" d="M659.5,-1063C741.84,-1063 679.53,-910.64 752.27,-900.53"/>
+<polygon fill="#72867c" stroke="#72867c" points="752.4,-902.8 758.74,-900.1 752.1,-898.26 752.4,-902.8"/>
+</g>
+<!-- resource_movements -->
+<g id="node10" class="node">
+<title>resource_movements</title>
+<polygon fill="#e3efe7" stroke="none" points="953.75,-637 953.75,-657 1084.5,-657 1084.5,-637 953.75,-637"/>
+<text text-anchor="start" x="969.25" y="-644.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">resource_movements</text>
+<text text-anchor="start" x="957.75" y="-623.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="1026.5" y="-623.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="957.75" y="-603.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK farm_id</text>
+<text text-anchor="start" x="1026.5" y="-603.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="957.75" y="-583.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK run_id?</text>
+<text text-anchor="start" x="1026.5" y="-583.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="957.75" y="-563.5" font-family="Helvetica,sans-Serif" font-size="10.00">kind</text>
+<text text-anchor="start" x="1026.5" y="-563.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="957.75" y="-543.5" font-family="Helvetica,sans-Serif" font-size="10.00">direction</text>
+<text text-anchor="start" x="1026.5" y="-543.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="957.75" y="-523.5" font-family="Helvetica,sans-Serif" font-size="10.00">quantity</text>
+<text text-anchor="start" x="1026.5" y="-523.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="957.75" y="-503.5" font-family="Helvetica,sans-Serif" font-size="10.00">unit_price</text>
+<text text-anchor="start" x="1026.5" y="-503.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="957.75" y="-483.5" font-family="Helvetica,sans-Serif" font-size="10.00">occurred_at</text>
+<text text-anchor="start" x="1026.5" y="-483.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="957.75" y="-463.5" font-family="Helvetica,sans-Serif" font-size="10.00">operation_key</text>
+<text text-anchor="start" x="1026.5" y="-463.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<polygon fill="none" stroke="#a5b6ad" points="952.75,-456 952.75,-658 1085.5,-658 1085.5,-456 952.75,-456"/>
+</g>
+<!-- equipment_runs&#45;&gt;resource_movements -->
+<g id="edge12" class="edge">
+<title>equipment_runs:e&#45;&gt;resource_movements:w</title>
+<path fill="none" stroke="#72867c" d="M843.75,-920C920.43,-920 881.84,-831.85 905.75,-759 929.6,-686.35 877.41,-593.77 944.89,-587.35"/>
+<polygon fill="#72867c" stroke="#72867c" points="944.85,-589.63 951.24,-587.07 944.64,-585.09 944.85,-589.63"/>
+</g>
+<!-- farms -->
+<g id="node5" class="node">
+<title>farms</title>
+<polygon fill="#e3efe7" stroke="none" points="1,-285 1,-305 149,-305 149,-285 1,-285"/>
+<text text-anchor="start" x="61.88" y="-292.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">farms</text>
+<text text-anchor="start" x="5" y="-271.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="110.5" y="-271.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="5" y="-251.5" font-family="Helvetica,sans-Serif" font-size="10.00">name</text>
+<text text-anchor="start" x="110.5" y="-251.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="5" y="-231.5" font-family="Helvetica,sans-Serif" font-size="10.00">water_price_per_l</text>
+<text text-anchor="start" x="110.5" y="-231.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="5" y="-211.5" font-family="Helvetica,sans-Serif" font-size="10.00">energy_price_per_kwh</text>
+<text text-anchor="start" x="110.5" y="-211.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="0,-204 0,-306 150,-306 150,-204 0,-204"/>
+</g>
+<!-- farms&#45;&gt;alerts -->
+<g id="edge1" class="edge">
+<title>farms:e&#45;&gt;alerts:w</title>
+<path fill="none" stroke="#72867c" d="M107.5,-275C263.76,-275 138.6,-470.07 197,-615 319.67,-919.41 230.15,-1259.64 551.82,-1264.94"/>
+<polygon fill="#72867c" stroke="#72867c" points="551.47,-1267.21 557.99,-1264.99 551.51,-1262.66 551.47,-1267.21"/>
+</g>
+<!-- greenhouses -->
+<g id="node6" class="node">
+<title>greenhouses</title>
+<polygon fill="#e3efe7" stroke="none" points="221.62,-584 221.62,-604 308.88,-604 308.88,-584 221.62,-584"/>
+<text text-anchor="start" x="235.25" y="-591.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">greenhouses</text>
+<text text-anchor="start" x="225.62" y="-570.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="281.62" y="-570.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="225.62" y="-550.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK farm_id</text>
+<text text-anchor="start" x="281.62" y="-550.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="225.62" y="-530.5" font-family="Helvetica,sans-Serif" font-size="10.00">name</text>
+<text text-anchor="start" x="281.62" y="-530.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<polygon fill="none" stroke="#a5b6ad" points="220.62,-523 220.62,-605 309.88,-605 309.88,-523 220.62,-523"/>
+</g>
+<!-- farms&#45;&gt;greenhouses -->
+<g id="edge6" class="edge">
+<title>farms:e&#45;&gt;greenhouses:w</title>
+<path fill="none" stroke="#72867c" d="M107.5,-275C238.56,-275 93.03,-542.67 212.75,-553.65"/>
+<polygon fill="#72867c" stroke="#72867c" points="212.52,-555.92 219.11,-553.93 212.72,-551.37 212.52,-555.92"/>
+</g>
+<!-- resource_balances -->
+<g id="node9" class="node">
+<title>resource_balances</title>
+<polygon fill="#e3efe7" stroke="none" points="207.75,-223 207.75,-243 322.75,-243 322.75,-223 207.75,-223"/>
+<text text-anchor="start" x="221.75" y="-230.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">resource_balances</text>
+<text text-anchor="start" x="211.75" y="-209.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK FK farm_id</text>
+<text text-anchor="start" x="284.25" y="-209.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="211.75" y="-189.5" font-family="Helvetica,sans-Serif" font-size="10.00">water_l</text>
+<text text-anchor="start" x="284.25" y="-189.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="206.75,-182 206.75,-244 323.75,-244 323.75,-182 206.75,-182"/>
+</g>
+<!-- farms&#45;&gt;resource_balances -->
+<g id="edge10" class="edge">
+<title>farms:e&#45;&gt;resource_balances:w</title>
+<path fill="none" stroke="#72867c" d="M107.5,-275C156.77,-275 155.08,-219.37 198.98,-213.5"/>
+<polygon fill="#72867c" stroke="#72867c" points="198.9,-215.78 205.24,-213.1 198.61,-211.24 198.9,-215.78"/>
+</g>
+<!-- farms&#45;&gt;resource_movements -->
+<g id="edge11" class="edge">
+<title>farms:e&#45;&gt;resource_movements:w</title>
+<path fill="none" stroke="#72867c" d="M107.5,-275C257.56,-275 295.07,-275 445.12,-275 445.12,-275 445.12,-275 637,-275 785.89,-275 823.92,-350.61 905.75,-475 938.44,-524.69 894.75,-599.87 945.02,-606.53"/>
+<polygon fill="#72867c" stroke="#72867c" points="944.61,-608.78 951.24,-606.91 944.89,-604.24 944.61,-608.78"/>
+</g>
+<!-- simulation_state -->
+<g id="node13" class="node">
+<title>simulation_state</title>
+<polygon fill="#e3efe7" stroke="none" points="198,-141 198,-161 332.5,-161 332.5,-141 198,-141"/>
+<text text-anchor="start" x="227" y="-148.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">simulation_state</text>
+<text text-anchor="start" x="202" y="-127.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK FK farm_id</text>
+<text text-anchor="start" x="274.5" y="-127.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="202" y="-107.5" font-family="Helvetica,sans-Serif" font-size="10.00">simulated_at</text>
+<text text-anchor="start" x="274.5" y="-107.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="202" y="-87.5" font-family="Helvetica,sans-Serif" font-size="10.00">mode</text>
+<text text-anchor="start" x="274.5" y="-87.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="202" y="-67.5" font-family="Helvetica,sans-Serif" font-size="10.00">pending_step</text>
+<text text-anchor="start" x="274.5" y="-67.5" font-family="Helvetica,sans-Serif" font-size="10.00">boolean</text>
+<text text-anchor="start" x="202" y="-47.5" font-family="Helvetica,sans-Serif" font-size="10.00">seed</text>
+<text text-anchor="start" x="274.5" y="-47.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="202" y="-27.5" font-family="Helvetica,sans-Serif" font-size="10.00">tick_no</text>
+<text text-anchor="start" x="274.5" y="-27.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="202" y="-7.5" font-family="Helvetica,sans-Serif" font-size="10.00">heartbeat_at?</text>
+<text text-anchor="start" x="274.5" y="-7.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<polygon fill="none" stroke="#a5b6ad" points="197,0 197,-162 333.5,-162 333.5,0 197,0"/>
+</g>
+<!-- farms&#45;&gt;simulation_state -->
+<g id="edge16" class="edge">
+<title>farms:e&#45;&gt;simulation_state:w</title>
+<path fill="none" stroke="#72867c" d="M107.5,-275C180.06,-275 126,-141.49 189.16,-131.58"/>
+<polygon fill="#72867c" stroke="#72867c" points="189.18,-133.86 195.49,-131.11 188.84,-129.32 189.18,-133.86"/>
+</g>
+<!-- zones -->
+<g id="node15" class="node">
+<title>zones</title>
+<polygon fill="#e3efe7" stroke="none" points="381.5,-820 381.5,-840 510.75,-840 510.75,-820 381.5,-820"/>
+<text text-anchor="start" x="432.25" y="-827.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">zones</text>
+<text text-anchor="start" x="385.5" y="-806.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="472.25" y="-806.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="385.5" y="-786.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK greenhouse_id</text>
+<text text-anchor="start" x="472.25" y="-786.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="385.5" y="-766.5" font-family="Helvetica,sans-Serif" font-size="10.00">name</text>
+<text text-anchor="start" x="472.25" y="-766.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="385.5" y="-746.5" font-family="Helvetica,sans-Serif" font-size="10.00">area_m2</text>
+<text text-anchor="start" x="472.25" y="-746.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="380.5,-739 380.5,-841 511.75,-841 511.75,-739 380.5,-739"/>
+</g>
+<!-- greenhouses&#45;&gt;zones -->
+<g id="edge18" class="edge">
+<title>greenhouses:e&#45;&gt;zones:w</title>
+<path fill="none" stroke="#72867c" d="M278.62,-574C381.97,-574 280.03,-778.76 372.55,-789.56"/>
+<polygon fill="#72867c" stroke="#72867c" points="372.37,-791.83 378.99,-789.92 372.63,-787.28 372.37,-791.83"/>
+</g>
+<!-- harvests -->
+<g id="node7" class="node">
+<title>harvests</title>
+<polygon fill="#e3efe7" stroke="none" points="766.88,-586 766.88,-606 899.12,-606 899.12,-586 766.88,-586"/>
+<text text-anchor="start" x="813.5" y="-593.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">harvests</text>
+<text text-anchor="start" x="770.88" y="-572.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="841.12" y="-572.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="770.88" y="-552.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK planting_id</text>
+<text text-anchor="start" x="841.12" y="-552.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="770.88" y="-532.5" font-family="Helvetica,sans-Serif" font-size="10.00">harvested_at</text>
+<text text-anchor="start" x="841.12" y="-532.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="770.88" y="-512.5" font-family="Helvetica,sans-Serif" font-size="10.00">total_kg</text>
+<text text-anchor="start" x="841.12" y="-512.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="770.88" y="-492.5" font-family="Helvetica,sans-Serif" font-size="10.00">waste_kg</text>
+<text text-anchor="start" x="841.12" y="-492.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="765.88,-485 765.88,-607 900.12,-607 900.12,-485 765.88,-485"/>
+</g>
+<!-- plantings&#45;&gt;equipment_runs -->
+<g id="edge5" class="edge">
+<title>plantings:e&#45;&gt;equipment_runs:w</title>
+<path fill="none" stroke="#72867c" d="M651.25,-617C684.29,-617 694.66,-630.69 713.25,-658 768.44,-739.1 665.32,-872.46 752.44,-879.69"/>
+<polygon fill="#72867c" stroke="#72867c" points="752.15,-881.96 758.74,-879.94 752.33,-877.41 752.15,-881.96"/>
+</g>
+<!-- plantings&#45;&gt;harvests -->
+<g id="edge7" class="edge">
+<title>plantings:e&#45;&gt;harvests:w</title>
+<path fill="none" stroke="#72867c" d="M651.25,-617C706.25,-617 708.11,-561.58 758.13,-556.39"/>
+<polygon fill="#72867c" stroke="#72867c" points="757.99,-558.67 764.36,-556.08 757.76,-554.13 757.99,-558.67"/>
+</g>
+<!-- sensor_readings -->
+<g id="node11" class="node">
+<title>sensor_readings</title>
+<polygon fill="#e3efe7" stroke="none" points="764.25,-728 764.25,-748 901.75,-748 901.75,-728 764.25,-728"/>
+<text text-anchor="start" x="794.38" y="-735.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">sensor_readings</text>
+<text text-anchor="start" x="768.25" y="-714.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="843.75" y="-714.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="768.25" y="-694.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK sensor_id</text>
+<text text-anchor="start" x="843.75" y="-694.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="768.25" y="-674.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK planting_id?</text>
+<text text-anchor="start" x="843.75" y="-674.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="768.25" y="-654.5" font-family="Helvetica,sans-Serif" font-size="10.00">measured_at</text>
+<text text-anchor="start" x="843.75" y="-654.5" font-family="Helvetica,sans-Serif" font-size="10.00">timestamptz</text>
+<text text-anchor="start" x="768.25" y="-634.5" font-family="Helvetica,sans-Serif" font-size="10.00">value</text>
+<text text-anchor="start" x="843.75" y="-634.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<polygon fill="none" stroke="#a5b6ad" points="763.25,-627 763.25,-749 902.75,-749 902.75,-627 763.25,-627"/>
+</g>
+<!-- plantings&#45;&gt;sensor_readings -->
+<g id="edge13" class="edge">
+<title>plantings:e&#45;&gt;sensor_readings:w</title>
+<path fill="none" stroke="#72867c" d="M651.25,-617C705.16,-617 706.56,-672.19 755.35,-677.58"/>
+<polygon fill="#72867c" stroke="#72867c" points="755.13,-679.84 761.74,-677.92 755.37,-675.3 755.13,-679.84"/>
+</g>
+<!-- sensors -->
+<g id="node12" class="node">
+<title>sensors</title>
+<polygon fill="#e3efe7" stroke="none" points="591.62,-891 591.62,-911 680.38,-911 680.38,-891 591.62,-891"/>
+<text text-anchor="start" x="617.62" y="-898.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">sensors</text>
+<text text-anchor="start" x="595.62" y="-877.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK id</text>
+<text text-anchor="start" x="653.12" y="-877.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="595.62" y="-857.5" font-family="Helvetica,sans-Serif" font-size="10.00">FK zone_id</text>
+<text text-anchor="start" x="653.12" y="-857.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="595.62" y="-837.5" font-family="Helvetica,sans-Serif" font-size="10.00">kind</text>
+<text text-anchor="start" x="653.12" y="-837.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="595.62" y="-817.5" font-family="Helvetica,sans-Serif" font-size="10.00">status</text>
+<text text-anchor="start" x="653.12" y="-817.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<polygon fill="none" stroke="#a5b6ad" points="590.62,-810 590.62,-912 681.38,-912 681.38,-810 590.62,-810"/>
+</g>
+<!-- sensors&#45;&gt;sensor_readings -->
+<g id="edge14" class="edge">
+<title>sensors:e&#45;&gt;sensor_readings:w</title>
+<path fill="none" stroke="#72867c" d="M650.12,-881C695.77,-881 689.05,-838.7 713.25,-800 738.56,-759.54 715.58,-704.43 755.64,-698.52"/>
+<polygon fill="#72867c" stroke="#72867c" points="755.41,-700.82 761.74,-698.1 755.1,-696.28 755.41,-700.82"/>
+</g>
+<!-- zone_state -->
+<g id="node14" class="node">
+<title>zone_state</title>
+<polygon fill="#e3efe7" stroke="none" points="574.38,-769 574.38,-789 697.62,-789 697.62,-769 574.38,-769"/>
+<text text-anchor="start" x="611.25" y="-776.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="10.00">zone_state</text>
+<text text-anchor="start" x="578.38" y="-755.5" font-family="Helvetica,sans-Serif" font-size="10.00">PK FK zone_id</text>
+<text text-anchor="start" x="659.12" y="-755.5" font-family="Helvetica,sans-Serif" font-size="10.00">bigint</text>
+<text text-anchor="start" x="578.38" y="-735.5" font-family="Helvetica,sans-Serif" font-size="10.00">temperature_c</text>
+<text text-anchor="start" x="659.12" y="-735.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="578.38" y="-715.5" font-family="Helvetica,sans-Serif" font-size="10.00">moisture_pct</text>
+<text text-anchor="start" x="659.12" y="-715.5" font-family="Helvetica,sans-Serif" font-size="10.00">numeric</text>
+<text text-anchor="start" x="578.38" y="-695.5" font-family="Helvetica,sans-Serif" font-size="10.00">scenario</text>
+<text text-anchor="start" x="659.12" y="-695.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<text text-anchor="start" x="578.38" y="-675.5" font-family="Helvetica,sans-Serif" font-size="10.00">scenario_applied</text>
+<text text-anchor="start" x="659.12" y="-675.5" font-family="Helvetica,sans-Serif" font-size="10.00">text</text>
+<polygon fill="none" stroke="#a5b6ad" points="573.38,-668 573.38,-790 698.62,-790 698.62,-668 573.38,-668"/>
+</g>
+<!-- zones&#45;&gt;alerts -->
+<g id="edge2" class="edge">
+<title>zones:e&#45;&gt;alerts:w</title>
+<path fill="none" stroke="#72867c" d="M469.25,-810C565.18,-810 466.68,-1220.71 551.6,-1243.97"/>
+<polygon fill="#72867c" stroke="#72867c" points="551.26,-1246.22 558,-1244.8 551.85,-1241.71 551.26,-1246.22"/>
+</g>
+<!-- zones&#45;&gt;equipment -->
+<g id="edge3" class="edge">
+<title>zones:e&#45;&gt;equipment:w</title>
+<path fill="none" stroke="#72867c" d="M469.25,-810C579.32,-810 463.13,-1031.76 562.15,-1042.59"/>
+<polygon fill="#72867c" stroke="#72867c" points="561.88,-1044.85 568.49,-1042.92 562.12,-1040.31 561.88,-1044.85"/>
+</g>
+<!-- zones&#45;&gt;plantings -->
+<g id="edge9" class="edge">
+<title>zones:e&#45;&gt;plantings:w</title>
+<path fill="none" stroke="#72867c" d="M469.25,-810C569.13,-810 462.24,-608.49 550.81,-597.47"/>
+<polygon fill="#72867c" stroke="#72867c" points="550.88,-599.74 557.24,-597.09 550.62,-595.2 550.88,-599.74"/>
+</g>
+<!-- zones&#45;&gt;sensors -->
+<g id="edge15" class="edge">
+<title>zones:e&#45;&gt;sensors:w</title>
+<path fill="none" stroke="#72867c" d="M469.25,-810C525.02,-810 531.59,-856.33 582.74,-860.67"/>
+<polygon fill="#72867c" stroke="#72867c" points="582.52,-862.94 589.11,-860.94 582.71,-858.4 582.52,-862.94"/>
+</g>
+<!-- zones&#45;&gt;zone_state -->
+<g id="edge17" class="edge">
+<title>zones:e&#45;&gt;zone_state:w</title>
+<path fill="none" stroke="#72867c" d="M469.25,-810C518.06,-810 521.59,-764.24 565.63,-759.41"/>
+<polygon fill="#72867c" stroke="#72867c" points="565.49,-761.7 571.86,-759.08 565.25,-757.15 565.49,-761.7"/>
+</g>
+</g>
 </svg>
