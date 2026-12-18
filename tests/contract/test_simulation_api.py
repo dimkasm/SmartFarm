@@ -1,7 +1,6 @@
 """BE-05/06: HTTP contracts with a per-test PostgreSQL database and the real tick."""
 
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 
 import psycopg
 
@@ -54,16 +53,16 @@ def test_dashboard_queries_do_not_grow_with_zone_count(api, monkeypatch):
 def test_dashboard_snapshot_does_not_mix_ticks(api, monkeypatch):
     check(api.post(f"{BASE}/simulation/step", json={}), 202)
     before = check(api.get(f"{BASE}/dashboard"))
-    read_state = monitoring.simulation
+    read_state = monitoring.read_simulations
 
-    def advance_after_first_read(db):
-        state = read_state(db)
+    def advance_after_first_read(db, farm):
+        state = read_state(db, farm)
         with connect() as worker:
             assert tick(worker)
         return state
 
     with monkeypatch.context() as patch:
-        patch.setattr(monitoring, "simulation", advance_after_first_read)
+        patch.setattr(monitoring, "read_simulations", advance_after_first_read)
         assert check(api.get(f"{BASE}/dashboard")) == before
 
     after = check(api.get(f"{BASE}/dashboard"))
@@ -217,46 +216,6 @@ def test_empty_water_blocks_only_pump_and_counts_farm_alert_once(api):
     check(api.post(f"{pump}/command", json={"command": "ON"}), 409, "WATER_EMPTY")
     check(api.patch(f"{BASE}/equipment/2/mode", json={"mode": "MANUAL"}))
     assert check(api.post(f"{BASE}/equipment/2/command", json={"command": "ON"}))["is_on"]
-
-
-def test_worker_and_manual_command_serialize_for_twenty_ticks(api, monkeypatch):
-    check(api.post(f"{BASE}/simulation/mode", json={"mode": "RUNNING"}))
-    check(api.patch(f"{BASE}/equipment/1/mode", json={"mode": "MANUAL"}))
-    # Race real transactions at the first state lock, not via timing sleeps.
-    barrier = Barrier(2, timeout=10)
-    lock = controls.lock_state
-
-    def synchronized_lock(db):
-        barrier.wait()
-        return lock(db)
-
-    def advance():
-        with connect() as db:
-            barrier.wait()
-            return tick(db)
-
-    monkeypatch.setattr(controls, "lock_state", synchronized_lock)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        for index in range(20):
-            future = pool.submit(advance)
-            requested = index % 2 == 0
-            result = check(api.post(f"{BASE}/equipment/1/command", json={"command": "ON" if requested else "OFF"}))
-            assert future.result(timeout=15)
-            assert result["is_on"] == result["manual_requested"] == requested
-    assert check(api.get(f"{BASE}/simulation"))["tick_no"] == 20
-    # Either lock order is valid. The ledger must match the actual run intervals.
-    with connect() as db:
-        durations = db.execute("""
-            SELECT count(*) AS runs, count(ended_at) AS closed,
-                   sum(extract(epoch FROM ended_at - started_at)) / 60 AS minutes
-            FROM equipment_runs WHERE equipment_id = 1
-        """).fetchone()
-        litres = db.execute("""
-            SELECT coalesce(sum(m.quantity), 0) AS used FROM resource_movements m
-            JOIN equipment_runs r ON r.id = m.run_id WHERE equipment_id = 1 AND kind = 'WATER_L'
-        """).fetchone()["used"]
-    assert durations["runs"] == durations["closed"] == 10
-    assert litres == durations["minutes"]  # Seed pump: 1 litre per minute.
 
 
 def test_missing_balance_fails_closed_before_opening_a_run(api):

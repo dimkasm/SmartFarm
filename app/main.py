@@ -9,7 +9,7 @@ from starlette.routing import Match
 
 from app.api import auth, controls, farm, health, monitoring, plantings, resources
 from app.auth import OperatorAuth, bearer, require_operator
-from app.errors import ApiError, error_responses, missing, register_handlers, respond
+from app.errors import ApiError, error_responses, invalid, missing, register_handlers, respond
 from app.settings import AuthSettings, database_url
 
 API = "/api/v1"
@@ -33,6 +33,13 @@ async def authorize_operation(request: Request):
         # there is no endpoint for this method and path. Never read a body here.
         if any(route.matches(request.scope)[0] is Match.FULL for route in request.app.routes):
             raise
+
+
+async def validate_farm_selection(request: Request):
+    # URLSearchParams.get() uses the first value, FastAPI uses the last.
+    # An ambiguous URL must not send a command to a different farm.
+    if len(request.query_params.getlist("farm")) > 1:
+        raise invalid("Укажите только одну ферму.")
 
 
 def create_app():
@@ -67,7 +74,8 @@ def create_app():
     app.include_router(health.router, prefix=API)
 
     protected = APIRouter(
-        prefix=API, dependencies=[Depends(require_operator)], responses=error_responses(401, 422, 500, 503)
+        prefix=API, dependencies=[Depends(require_operator), Depends(validate_farm_selection)],
+        responses=error_responses(401, 422, 500, 503),
     )
     for module in (monitoring, controls, farm, plantings, resources):
         protected.include_router(module.router)
@@ -85,7 +93,15 @@ def create_app():
     def zone_page(zone_id: int):
         return index()
 
-    for path in ("/", "/farm", "/login", "/resources", "/alerts", "/reports"):
+    @app.get("/greenhouses/{greenhouse_id:int}", include_in_schema=False)
+    def greenhouse_page(greenhouse_id: int):
+        return index()
+
+    @app.get("/farms/{farm_id:int}", include_in_schema=False)
+    def farm_page(farm_id: int):
+        return index()
+
+    for path in ("/", "/farm", "/farms", "/login", "/resources", "/alerts", "/reports", "/profile", "/appearance"):
         app.add_api_route(path, index, methods=["GET"], include_in_schema=False)
     return app
 

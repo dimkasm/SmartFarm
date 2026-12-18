@@ -21,6 +21,8 @@ PlantingStatus = Literal["ACTIVE", "FINISHED"]
 Id = Annotated[int, Field(gt=0, le=2**63 - 1, strict=True)]
 RouteId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 ZoneFilter = Annotated[int | None, Query(gt=0, le=2**63 - 1)]
+FarmId = Annotated[int, Query(gt=0, le=2**63 - 1)]
+FarmView = FarmId | Literal["all"] | None
 Quantity = Annotated[int, Field(gt=0, le=2**31 - 1, strict=True)]
 Name = Annotated[str, StringConstraints(
     strict=True, strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\x00]+$",
@@ -60,6 +62,26 @@ class Patch(Input):
         return self
 
 
+class FarmData(Input):
+    name: Name
+
+
+class LayoutZone(Input):
+    id: Id | None = None
+    name: Name
+    area_m2: Positive
+
+
+class GreenhouseData(Input):
+    name: Name
+    area_m2: Positive
+    zones: Annotated[list[LayoutZone], Field(max_length=100)]
+
+
+class GreenhouseUpdate(GreenhouseData):
+    layout_version: Annotated[int, Field(ge=0, le=2**31 - 1, strict=True)]
+
+
 class ZoneCreate(Input):
     greenhouse_id: Id
     name: Name
@@ -73,6 +95,7 @@ class ZoneUpdate(Patch):
 
 class CropData(Input):
     name: Name
+    crop_type: Name = "Прочие"
     growth_days: Quantity
     yield_kg_m2: Positive
     moisture_min: Number
@@ -85,6 +108,7 @@ class CropData(Input):
 
 class CropUpdate(Patch):
     name: Name | Omitted = None
+    crop_type: Name | Omitted = None
     growth_days: Quantity | Omitted = None
     yield_kg_m2: Positive | Omitted = None
     moisture_min: Number | Omitted = None

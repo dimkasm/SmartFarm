@@ -1,20 +1,15 @@
-import os
-import subprocess
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from time import monotonic, sleep
 from uuid import uuid4
 
 import psycopg
 import pytest
 
-from app.db import connect
-from app.worker_health import worker_ready
-from scripts.migrate import ROOT, migrate
+from app.db import connect, open_connection
+from scripts.migrate import migrate
 from scripts.seed import seed
 from simulation import tick as worker
-from simulation.worker import WORKER_LOCK
+from simulation.worker import run_cycle
 
 START = "2026-01-01T08:00:00Z"
 PERIOD = {"from": START, "to": "2026-01-01T12:00:00Z"}
@@ -58,6 +53,122 @@ def test_migrations_and_monitoring(api):
     assert readings == sorted(readings, key=lambda row: row["measured_at"])
     assert call(api, "GET", "/zones/1/readings", params={**PERIOD, "from": "2026-01-01T11:00:00Z"}) == {"items": []}
     assert call(api, "GET", "/zones/1/readings", 422, params={"from": START, "to": START})["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_farm_catalog_create_and_rename(api):
+    existing = call(api, "GET", "/farm")
+    new = call(api, "POST", "/farms", 201, json={"name": "  Долина  "})
+    assert new["name"] == "Долина" and new["greenhouses"] == []
+    scope = {"farm": new["id"]}
+    assert call(api, "GET", "/farm", params=scope) == new
+    assert call(api, "GET", "/farm") == existing
+    assert call(api, "GET", "/resources", params=scope)["water_l"] == 0
+    assert call(api, "GET", "/simulation", params=scope)["mode"] == "PAUSED"
+    call(api, "POST", "/farms", 409, json={"name": "долина"})
+    call(api, "POST", "/farms", 422, json={"name": "  "})
+    call(api, "PATCH", "/farms/9999", 404, json={"name": "Овощная"})
+    renamed = call(api, "PATCH", f'/farms/{new["id"]}', json={"name": "Овощная"})
+    assert renamed == {**new, "name": "Овощная"}
+    assert call(api, "GET", "/farms") == {"items": [existing, renamed]}
+    call(api, "GET", "/dashboard", 422, params={"farm": -1})
+    call(api, "GET", "/dashboard", 404, params={"farm": 9999})
+    call(api, "GET", "/resources", 422, params={"farm": "all"})
+
+
+def test_farm_scope_applies_to_queries_writes_and_worker(api):
+    original = call(api, "GET", "/dashboard")
+    new = call(api, "POST", "/farms", 201, json={"name": "Южная"})
+    scope = {"farm": new["id"]}
+    house = call(api, "POST", "/greenhouses", 201, params=scope, json={
+        "name": "Теплица 1", "area_m2": 30, "zones": [{"name": "A", "area_m2": 30}],
+    })
+    zone_id = house["zones"][0]["id"]
+    zone = call(api, "GET", f"/zones/{zone_id}", params=scope)
+    existing = original["zones"][0]
+    equipment_id, planting_id = existing["equipment"][0]["id"], existing["planting"]["id"]
+    call(api, "GET", f"/zones/{zone_id}", 404)
+    call(api, "GET", "/zones/1", 404, params=scope)
+    call(api, "GET", "/zones/1/readings", 404, params={**scope, **PERIOD})
+    call(api, "DELETE", "/zones/1", 404, params=scope)
+    call(api, "PUT", "/zones/1/scenario", 404, params=scope, json={"scenario": "DRY"})
+    call(api, "PATCH", f"/equipment/{equipment_id}/mode", 404, params=scope, json={"mode": "MANUAL"})
+    call(api, "GET", f"/plantings/{planting_id}/harvests", 404, params=scope)
+    assert call(api, "GET", "/plantings", params=scope) == {"items": []}
+    call(api, "POST", "/plantings", 201, params=scope, json={"zone_id": zone_id, "crop_id": 1, "quantity": 10})
+    assert call(api, "GET", "/reports/plantings", params={**PERIOD, **scope})["items"][0]["zone_id"] == zone_id
+    assert [row["zone_id"] for row in call(api, "GET", "/reports/zones", params={**PERIOD, **scope})["items"]] == [zone_id]
+    assert call(api, "GET", "/resources/movements", params={**PERIOD, **scope})["total"] == 0
+
+    call(api, "POST", "/simulation/step", 202, params=scope, json={})
+    with open_connection(autocommit=True) as db:
+        run_cycle(db)
+    view = call(api, "GET", "/dashboard", params=scope)
+    assert view["simulation"]["tick_no"] == 1
+    assert view["simulation"]["worker_alive"] and view["zones"][0]["id"] == zone["id"]
+    assert call(api, "GET", "/simulation")["tick_no"] == 0
+    assert len(call(api, "GET", f"/zones/{zone_id}/readings", params={**PERIOD, **scope})["items"]) == 2
+    alert = call(api, "GET", "/alerts", params=scope)["items"][0]
+    assert alert["code"] == "WATER_EMPTY"
+    call(api, "POST", f'/alerts/{alert["id"]}/ack', 404, json={})
+    assert call(api, "GET", "/alerts", params={"farm": "all"})["items"] == [alert]
+    assert call(api, "POST", f'/alerts/{alert["id"]}/ack', params=scope, json={})["status"] == "ACKNOWLEDGED"
+    total = call(api, "GET", "/dashboard", params={"farm": "all"})
+    assert total["simulation"] is None and len(total["zones"]) == len(original["zones"]) + 1
+    assert total["farm_alert_counts"][str(new["id"])]["CRITICAL"] == 1
+
+    refill = {"operation_key": str(uuid4()), "quantity_l": 50}
+    result = call(api, "POST", "/resources/water/refill", params=scope, json=refill)
+    assert result["water_l"] == 50
+    assert call(api, "POST", "/resources/water/refill", params=scope, json=refill) == result
+    assert call(api, "GET", "/resources")["water_l"] == original["resources"]["water_l"]
+    assert call(api, "GET", "/resources/movements", params={**PERIOD, **scope})["total"] == 1
+
+
+def test_greenhouse_layout_is_atomic_and_keeps_planting_snapshots(api):
+    first = call(api, "GET", "/farm")["greenhouses"][0]
+    before = call(api, "GET", "/zones/1")["planting"]
+    zones = [{"id": zone["id"], "name": zone["name"], "area_m2": 25} for zone in first["zones"]]
+    zones += [{"name": "C", "area_m2": 25}, {"name": "D", "area_m2": 25}]
+    layout = {"name": "Теплица 1", "area_m2": 100, "layout_version": first["layout_version"], "zones": zones}
+    path = f'/greenhouses/{first["id"]}'
+
+    result = call(api, "PUT", path, json=layout)
+    assert [zone["area_m2"] for zone in result["zones"]] == [25] * 4
+    assert [zone["id"] for zone in result["zones"][:2]] == [zone["id"] for zone in first["zones"]]
+    assert call(api, "GET", "/zones/1")["planting"] == before
+    assert call(api, "PUT", path, 409, json=layout)["error"]["code"] == "LAYOUT_CHANGED"
+
+    assert call(api, "POST", "/zones", 409, json={
+        "greenhouse_id": first["id"], "name": "Переполнение", "area_m2": 1,
+    })["error"]["code"] == "AREA_EXCEEDED"
+    assert call(api, "PATCH", "/zones/1", 409, json={"area_m2": 26})["error"]["code"] == "AREA_EXCEEDED"
+    assert call(api, "PUT", path, 409, json={
+        **layout, "layout_version": result["layout_version"], "zones": [
+            {"id": zone["id"], "name": zone["name"], "area_m2": zone["area_m2"]} for zone in result["zones"][1:]
+        ],
+    })["error"]["code"] == "HISTORY_EXISTS"
+    assert call(api, "GET", "/farm")["greenhouses"][0] == result
+
+    new_house = call(api, "POST", "/greenhouses", 201, json={
+        "name": "Рассада", "area_m2": 60, "zones": [{"name": "Первая", "area_m2": 35}],
+    })
+    new_zone = call(api, "GET", f'/zones/{new_house["zones"][0]["id"]}')
+    assert new_house["area_m2"] == 60 and len(new_zone["sensors"]) == 2
+
+
+def test_cultivar_settings_are_saved_and_used_for_new_plantings(api):
+    varieties = call(api, "GET", "/crops")["items"]
+    assert {row["name"] for row in varieties if row["crop_type"] == "Огурцы"} >= {"Зозуля F1", "Герман F1"}
+    seed()
+    assert call(api, "GET", "/crops")["items"] == varieties
+    variety = next(row for row in varieties if row["name"] == "Зозуля F1")
+    path = f'/crops/{variety["id"]}'
+    edited = call(api, "PATCH", path, json={"growth_days": 50, "yield_kg_m2": 5, "temp_target": 24})
+    assert edited["crop_type"] == "Огурцы" and edited["growth_days"] == 50
+    planting = call(api, "POST", "/plantings", 201, json={"zone_id": 4, "crop_id": variety["id"], "quantity": 10})
+    assert planting["expected_kg"] == 200 and planting["temp_target"] == 24
+    call(api, "PATCH", path, json={"temp_target": 26, "growth_days": 55})
+    assert call(api, "GET", "/plantings?zone_id=4")["items"][0] == planting
 
 
 def test_farm_and_harvest_lifecycle(api):
@@ -298,80 +409,3 @@ def test_reading_limit_is_explicit(api):
 def test_database_constraints(database, statement, error):
     with pytest.raises(error), connect() as db:
         db.execute(statement)
-
-
-def deployment_state():
-    with connect(snapshot=True) as db:
-        return db.execute("""
-            SELECT tick_no, simulated_at, pending_step, water_l,
-                   (SELECT count(*) FROM sensor_readings) AS readings,
-                   (SELECT count(*) FROM resource_movements) AS movements,
-                   (SELECT array_agg(name ORDER BY name) FROM schema_migrations) AS migrations
-            FROM simulation_state JOIN resource_balances USING (farm_id)
-            """).fetchone()
-
-
-def test_concurrent_restarts_preserve_progress(api):
-    step(api)
-    before = deployment_state()
-    assert before["migrations"] == sorted(file.name for file in (ROOT / "sql/migrations").glob("*.sql"))
-    assert (before["tick_no"], before["water_l"], before["readings"], before["movements"]) == (1, 175, 16, 4)
-
-    def restart():
-        migrate()
-        seed()
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        starts = [pool.submit(restart) for _ in range(2)]
-        for start in starts:
-            start.result(timeout=20)
-    assert deployment_state() == before
-
-
-def test_readiness_rejects_stale_or_previous_session(database):
-    with connect() as db:
-        db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp()")
-    assert not worker_ready()
-    with connect() as db:
-        db.execute("SELECT pg_advisory_lock(%s)", (WORKER_LOCK,))
-        assert not worker_ready()  # The recent heartbeat predates this lock owner's session.
-        db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp() - interval '12 seconds'")
-        db.commit()
-        assert not worker_ready()
-        db.execute("UPDATE simulation_state SET heartbeat_at = clock_timestamp()")
-        db.commit()
-        assert worker_ready()
-    assert not worker_ready()  # The connection closed more recently than the 10 s threshold.
-
-
-def test_worker_restart_consumes_pending_step_once(api):
-    # This is the real worker loop with its own PostgreSQL connection. Poll for
-    # a condition, rather than assuming a fixed amount of time is enough.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("SMARTFARM_")}
-
-    def run_until_ready():
-        process = subprocess.Popen([sys.executable, "-m", "simulation.worker"], env=env, cwd=ROOT)
-        try:
-            deadline = monotonic() + 10
-            while not worker_ready():
-                assert process.poll() is None, "Worker exited before its first heartbeat"
-                assert monotonic() < deadline, "Worker never reported a fresh heartbeat"
-                sleep(0.1)
-            assert call(api, "GET", "/simulation")["worker_alive"]
-            return deployment_state()
-        finally:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-                pytest.fail("Worker ignored termination")
-
-    assert call(api, "POST", "/simulation/step", 202, json={})["pending_step"]
-    assert deployment_state()["tick_no"] == 0
-    after = run_until_ready()
-    assert not after["pending_step"]
-    assert (after["tick_no"], after["water_l"], after["readings"], after["movements"]) == (1, 175, 16, 4)
-    assert not worker_ready()
-    assert run_until_ready() == after

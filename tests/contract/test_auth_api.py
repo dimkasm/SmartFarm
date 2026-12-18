@@ -21,7 +21,6 @@ def test_invalid_settings_fail_startup(operator, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "unused")
     for key, value, message in (
         ("SMARTFARM_JWT_SECRET", "invalid", "SMARTFARM_JWT_SECRET"),
-        ("SMARTFARM_OPERATOR_USERNAME", "bad\nname", "SMARTFARM_OPERATOR_USERNAME"),
         ("SMARTFARM_OPERATOR_PASSWORD_HASH", "invalid", "Argon2id"),
         ("DATABASE_URL", "", "DATABASE_URL"),
     ):

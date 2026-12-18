@@ -18,7 +18,7 @@ def test_openapi_describes_success_and_error_bodies():
         for path, methods in schema["paths"].items()
         for verb, operation in methods.items()
     }
-    assert len(operations) == 32
+    assert len(operations) == 37
     for (verb, path), operation in operations.items():
         answers = operation["responses"]
         success, = [status for status in answers if status.startswith("2")]
@@ -26,10 +26,13 @@ def test_openapi_describes_success_and_error_bodies():
             assert success == "204" and "content" not in answers[success]
         else:
             body = answers[success]["content"]["application/json"]["schema"]
-            assert "$ref" in body, (verb, path)
-            model = components[body["$ref"].split("/")[-1]]
-            assert model["type"] == "object" and model["required"], (verb, path)
-            assert set(model["required"]) == set(model["properties"]), (verb, path)
+            variants = body.get("anyOf", [body])
+            if path == "/api/v1/dashboard":
+                assert {item["$ref"].split("/")[-1] for item in variants} == {"Dashboard", "AllFarmsDashboard"}
+            for variant in variants:
+                model = components[variant["$ref"].split("/")[-1]]
+                assert model["type"] == "object" and model["required"], (verb, path)
+                assert set(model["required"]) == set(model["properties"]), (verb, path)
 
         # No default FastAPI HTTPValidationError where clients read error.code.
         for status, response in answers.items():

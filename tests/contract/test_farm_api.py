@@ -52,8 +52,9 @@ def test_zone_crud_and_reading_only_history(api):
 
     # D has no planting but does have seed readings. Renaming is still allowed.
     assert api.patch(f"{zones}/4", json={"name": "Д"}).status_code == 200
-    for response in (api.patch(f"{zones}/4", json={"area_m2": 30}), api.delete(f"{zones}/4")):
-        assert response.status_code == 409 and response.json()["error"]["code"] == "HISTORY_EXISTS"
+    assert api.patch(f"{zones}/4", json={"area_m2": 30}).status_code == 200
+    response = api.delete(f"{zones}/4")
+    assert response.status_code == 409 and response.json()["error"]["code"] == "HISTORY_EXISTS"
 
 
 def test_zone_trigger_rolls_back_with_request(api, monkeypatch):
@@ -66,7 +67,7 @@ def test_zone_trigger_rolls_back_with_request(api, monkeypatch):
     with connect() as db:
         before = counts(db)
 
-    def fail_after_insert(db, row_id):
+    def fail_after_insert(db, row_id, farm_id):
         assert counts(db) == {"zones": 5, "states": 5, "sensors": 10, "units": 10}
         raise psycopg.errors.CheckViolation("injected after zone_init")
 

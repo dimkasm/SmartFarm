@@ -1,6 +1,6 @@
 # 03. REST API — контракт v1
 
-Владелец BE. Префикс `/api/v1`. Одна ферма: `farm_id=1` в seed; BE разрешает по фактической seed-записи (не требовать от UI передавать id). Все числа JSON number, даты ISO UTC, enum UPPERCASE, имена snake_case. Ответы — JSON object; списки `{ "items": [...] }`, POST 201 для создания, PATCH/команды 200, DELETE 204 без тела. FastAPI `/docs` — runtime-документация, здесь согласованный baseline. BE публикует согласованные fixtures/DTO в D1, OpenAPI для базовых routes к D3 (CP1) и полный контракт runtime к D5 (CP2). Не добавлять API без изменения контракта.
+Владелец BE. Префикс `/api/v1`. Числа передаются как JSON number, даты как ISO UTC, enum в UPPERCASE, имена в snake_case. Списки возвращают `{ "items": [...] }`. Создание возвращает 201, PATCH и синхронные команды возвращают 200, DELETE возвращает 204 без тела. FastAPI публикует актуальный OpenAPI на `/docs`.
 
 Ошибки единообразны:
 ```json
@@ -12,13 +12,24 @@
 
 Публичные REST-маршруты: `POST /auth/login` и `GET /health`. Остальные запросы требуют `Authorization: Bearer <access_token>`. Некорректный JWT или отсутствие заголовка дают `401 UNAUTHORIZED` до чтения или изменения предметных данных. [JWT, настройки и ответы входа](05_authentication.md)
 
+## Контекст фермы
+
+- `farm=<id>` применяется к каталогу, теплицам и зонам, посадкам и урожаю, оборудованию, симуляции, воде, событиям и отчётам. Без параметра действует ферма с минимальным ID. Для запроса конкретного объекта сервер проверяет его принадлежность ферме и возвращает 404 при несовпадении.
+- `GET /dashboard?farm=all` возвращает общие зоны и число активных событий, `simulation=null`, `resources=null`, `farm_simulations` и `farm_alert_counts` по ID ферм. `GET /alerts?farm=all` возвращает общий журнал. Управление и отчёты принимают конкретную ферму.
+- Маршруты `/farms` и `/crops` работают с общими справочниками. Фермы доступны одному оператору с действующей сессией.
+
 ## Ресурсы и формы
 | Method + path | Body / query | Success |
 |---|---|---|
 | POST `/auth/login` | `{username,password}` | 200 `{access_token,token_type,expires_in}`; 401/422/429 при отказе |
-| GET `/farm` | — | farm `{id,name,greenhouses:[{id,name,zones:[{id,name,area_m2,active_planting_id}]}]}` |
+| GET `/farms` | — | `{items:[Farm]}` по возрастанию ID |
+| POST `/farms` | `{name}` | 201 Farm с пустым каталогом. При совпадении имени без учёта регистра 409 |
+| PATCH `/farms/{id}` | `{name}` | Farm с прежними ID и теплицами, 404 для неизвестного ID |
+| GET `/farm` | — | farm `{id,name,greenhouses:[Greenhouse]}` |
+| POST `/greenhouses` | `{name,area_m2,zones:[{name,area_m2}]}` | 201 Greenhouse с созданными зонами |
+| PUT `/greenhouses/{id}` | Те же поля + `layout_version`. Существующие зоны передаются с `id` | Greenhouse. Сохраняет план одной транзакцией |
 | POST `/zones` | `{greenhouse_id,name,area_m2}` | Zone `{id,greenhouse_id,name,area_m2,active_planting_id}` |
-| PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone; area change только без истории |
+| PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone. Изменение площади сохраняет параметры ранее созданных посадок |
 | DELETE `/zones/{id}` | — | 204; только без истории |
 | GET `/crops` | — | items Crop |
 | POST `/crops` | Crop без id | Crop |
@@ -54,7 +65,8 @@
 - В `GET /reports/zones` время каждого показания, сбора и расхода проверяется отдельно: `from <= время < to`. Для длительности работы оборудования учитывается только пересечение с периодом: остановка ровно в `from` не добавляет минут.
 
 ## DTO (обязательные поля)
-- Crop: `id,name,growth_days,yield_kg_m2,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
+- Greenhouse: `id,name,area_m2,layout_version,zones`. Для прежних теплиц площадь может быть `null` до первого сохранения плана. В `zones` для каталога передаётся `has_history`. Сумма зон не превышает заданную площадь. Устаревший план возвращает 409 `LAYOUT_CHANGED`. Пересчёт площади сохраняет параметры ранее созданных посадок.
+- Crop: `id,name,crop_type,growth_days,yield_kg_m2,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
 - Planting: `id,zone_id,crop_id,crop_name,quantity,planted_at,expected_at,finished_at(nullable),status,expected_kg,area_m2_snapshot,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
 - Equipment: `id,zone_id,kind,mode,is_on,manual_requested,power_kw,flow_l_min`. is_on derived, not separate source of truth.
 - SensorOverview: `id,kind,status,value(nullable),measured_at(nullable),is_stale` (offline or no data or measurement older than 10 model minutes).

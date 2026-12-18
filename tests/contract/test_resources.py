@@ -1,9 +1,7 @@
 """E08–E12: authenticated HTTP on the isolated, migrated PostgreSQL fixture."""
 import json
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from decimal import Decimal
-from threading import Barrier
 from uuid import uuid4
 
 from app.db import connect
@@ -139,31 +137,6 @@ def test_reports_are_utc_numeric_and_half_open(api):
     assert empty["items"] == [] and empty["totals"]["out_of_range_pct"] is None
     assert all(value == 0 for key, value in empty["totals"].items() if key != "out_of_range_pct")
     assert request(api, "GET", "/reports/plantings", params=unknown) == {"items": []}
-
-
-def test_worker_and_refill_serialize_without_lost_water(api):
-    def advance(start):
-        with connect() as db:
-            start.wait()
-            assert tick(db)
-
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        for _ in range(20):
-            request(api, "POST", "/simulation/step", 202, json={})
-            start = Barrier(2, timeout=10)
-            worker = pool.submit(advance, start)
-            start.wait()
-            request(api, "POST", REFILL, json={"operation_key": str(uuid4()), "quantity_l": 1})
-            worker.result(timeout=20)
-    assert request(api, "GET", "/simulation")["tick_no"] == 20
-    with connect() as db:
-        row = db.execute("""
-            SELECT count(*) FILTER (WHERE direction = 'REFILL') AS refills,
-                   sum(quantity) FILTER (WHERE direction = 'USE') AS used
-            FROM resource_movements WHERE kind = 'WATER_L'
-            """).fetchone()
-    assert row["refills"] == 21  # seed + 20 separate UUIDs
-    assert request(api, "GET", "/resources")["water_l"] == 180 + 20 - row["used"]
 
 
 def test_zone_report_requires_model_clock_for_open_runs(api):

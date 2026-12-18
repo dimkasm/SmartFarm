@@ -7,13 +7,12 @@ import type { Movement, Page, Resources, ZoneOverview } from '../api/types'
 import { PeriodFilter } from '../components/PeriodFilter'
 import { recentPeriod } from '../period'
 import type { Period } from '../period'
-import { Empty, Field, Loading, Notice, PageTitle, Pagination, Panel } from '../components/ui'
+import { Empty, Field, Link, Loading, Notice, PageTitle, Pagination, Panel } from '../components/ui'
+import { zonePath } from '../farmModel'
 import { number, timestamp } from '../format'
 
 type RefillOperation = { quantity: number; key: string }
-const refillKey = `smartfarm.refill.${isDemo ? 'demo' : 'api'}`
-
-function savedOperation(): RefillOperation | undefined {
+function savedOperation(refillKey: string): RefillOperation | undefined {
   const raw = sessionStorage.getItem(refillKey)
   if (!raw) return undefined
   try {
@@ -28,12 +27,17 @@ function savedOperation(): RefillOperation | undefined {
   return undefined
 }
 
-export function ResourcesPage({ simulatedAt, zones, refreshOverview }: { simulatedAt?: string; zones: ZoneOverview[]; refreshOverview: () => void }) {
+export function ResourcesPage({ simulatedAt, zones, farmId, defaultFarmId, refreshOverview }: {
+  simulatedAt?: string; zones: ZoneOverview[]; farmId?: number; defaultFarmId?: number; refreshOverview: () => void
+}) {
+  const refillKey = isDemo ? `smartfarm.refill.demo.${farmId}`
+    : farmId === defaultFarmId ? 'smartfarm.refill.api' : `smartfarm.refill.api.${farmId}`
+  const zoneIndex = new Map(zones.map((zone) => [zone.id, zone]))
   const resources = useResource<Resources>('/resources', 2500)
   const [selection, setSelection] = useState<Period>()
   const [kind, setKind] = useState('')
   const [offset, setOffset] = useState(0)
-  const [saved] = useState(savedOperation)
+  const [saved] = useState(() => savedOperation(refillKey))
   const [amount, setAmount] = useState(saved ? String(saved.quantity) : '')
   const [success, setSuccess] = useState<string>()
   const operation = useRef(saved)
@@ -92,7 +96,7 @@ export function ResourcesPage({ simulatedAt, zones, refreshOverview }: { simulat
         {journal.data && (journal.data.items.length ? <>
           <div className="table-scroll" tabIndex={0}><table><thead><tr><th>Время</th><th>Операция</th><th>Зона</th><th>Объём</th><th>Тариф, ₽</th></tr></thead><tbody>
             {journal.data.items.map((movement) => <tr key={movement.id}><td>{timestamp(movement.occurred_at)}</td><td><span className="ledger-operation">{movement.direction === 'REFILL' ? 'Пополнение воды' : movement.kind === 'WATER_L' ? 'Расход воды' : 'Потребление энергии'}</span></td>
-              <td>{movement.zone_id === null ? 'Ферма' : zones.find((zone) => zone.id === movement.zone_id)?.name ?? movement.zone_id}</td><td className={movement.direction === 'REFILL' ? 'ledger-in' : undefined}>{movement.direction === 'REFILL' ? '+' : movement.kind === 'WATER_L' ? '−' : ''}{number(movement.quantity, 4)} {movement.kind === 'WATER_L' ? 'л' : 'кВт·ч'}</td><td>{number(movement.unit_price, 4)}</td></tr>)}
+              <td>{movement.zone_id === null ? 'Ферма' : <Link className="inline-link" href={`/zones/${movement.zone_id}`}>{zonePath(zoneIndex.get(movement.zone_id)) || `Зона ${movement.zone_id}`}</Link>}</td><td className={movement.direction === 'REFILL' ? 'ledger-in' : undefined}>{movement.direction === 'REFILL' ? '+' : movement.kind === 'WATER_L' ? '−' : ''}{number(movement.quantity, 4)} {movement.kind === 'WATER_L' ? 'л' : 'кВт·ч'}</td><td>{number(movement.unit_price, 4)}</td></tr>)}
           </tbody></table></div>
           <Pagination offset={offset} limit={limit} total={journal.data.total} onChange={setOffset} />
         </> : <Empty title="Движений за этот период нет" detail="Выберите другой диапазон или тип ресурса." />)}

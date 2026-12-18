@@ -49,3 +49,29 @@ def test_database_only_upgrades_existing_setup_without_reading_password(tmp_path
     main()
     assert (tmp_path / ".env.postgres").is_file()
     assert operator.read_text(encoding="utf-8") == "unchanged"
+
+
+def test_password_prompt_never_falls_back_to_echo(monkeypatch, tmp_path):
+    import warnings
+
+    def unsafe_prompt(_prompt):
+        import getpass
+
+        warnings.warn("no private terminal", getpass.GetPassWarning)
+        return "visible"
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["setup_operator"])
+    monkeypatch.setattr("getpass.getpass", unsafe_prompt)
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
+def test_usernames_cannot_break_the_environment_file(tmp_path):
+    target = tmp_path / "operator"
+    for username in ("", "user\nOTHER=1", "foo\rbar", "bad\x00name", "a" * 101):
+        with pytest.raises(ValueError):
+            write_operator(target, username, "test")
+    assert not target.exists()

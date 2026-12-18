@@ -1,17 +1,18 @@
 import { AlertCircle, ArrowRight, Inbox, RotateCw } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
-import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import type { ComponentProps, MouseEvent, ReactNode, RefObject } from 'react'
 
-import { navigate } from '../navigation'
+import { navigate, scopedHref } from '../navigation'
 
 export function Link({ href = '/', onClick, ...props }: ComponentProps<'a'>) {
+  const target = scopedHref(href)
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event)
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0 || !href.startsWith('/')) return
     event.preventDefault()
-    navigate(href)
+    navigate(target)
   }
-  return <a href={href} onClick={follow} {...props} />
+  return <a href={target} onClick={follow} {...props} />
 }
 
 export function PageTitle({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
@@ -45,15 +46,18 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>
 }
 
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children, className, initialFocus }: {
+  title: string; close: () => void; children: ReactNode; className?: string; initialFocus?: RefObject<HTMLElement | null>
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
+    initialFocus?.current?.focus()
     return () => { if (dialog?.open) dialog.close() }
-  }, [])
+  }, [initialFocus])
 
-  return <dialog ref={ref} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
+  return <dialog ref={ref} className={className} aria-label={title} onCancel={(event) => { event.preventDefault(); close() }}>
     <div className="dialog-content"><h2>{title}</h2>{children}</div>
   </dialog>
 }

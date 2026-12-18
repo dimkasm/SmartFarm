@@ -41,6 +41,7 @@ async function intercept(page: Page, handle: (route: Route, url: URL) => Promise
     const response = handle(route, url)
     if (response) return response
     if (url.pathname === '/api/v1/dashboard') return route.fulfill({ json: dashboard })
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [{ id: 1, name: 'Ферма браузерных тестов', greenhouses: [] }] } })
     if (url.pathname === '/api/v1/resources') return route.fulfill({ json: resources })
     if (url.pathname === '/api/v1/alerts' || url.pathname === '/api/v1/resources/movements') {
       return route.fulfill({ json: { items: [], total: 0 } })
@@ -146,8 +147,8 @@ test('E12: контрольные числа, взвешенный итог и �
   })
 
   await openAsOperator(page, '/reports')
-  await page.getByLabel('Начало периода').fill('2026-01-01T13:00')
-  await page.getByLabel('Конец периода').fill('2026-01-01T13:30')
+  await page.getByLabel('Начало периода', { exact: true }).fill('01.01.2026, 13:00')
+  await page.getByLabel('Конец периода', { exact: true }).fill('01.01.2026, 13:30')
   const query = page.waitForRequest((request) => {
     const url = new URL(request.url())
     return url.pathname === '/api/v1/reports/zones' && url.searchParams.get('from') === '2026-01-01T10:00:00.000Z'
@@ -178,6 +179,84 @@ test('E12: контрольные числа, взвешенный итог и �
   await zoneFilter
   await expect(zoneRow('Зона B')).toHaveCount(0)
   await expect(page.getByRole('row', { name: /Итого/ })).toContainText('25%')
+})
+
+test('фильтр периода следует за модельным временем и сохраняет незаконченный ввод', async ({ page }) => {
+  let latest = simulatedAt
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/dashboard') {
+      return route.fulfill({ json: { ...dashboard, simulation: { ...dashboard.simulation, simulated_at: latest } } })
+    }
+    if (url.pathname === '/api/v1/reports/zones') {
+      return route.fulfill({ json: { from: url.searchParams.get('from'), to: url.searchParams.get('to'), items: [], totals: {} } })
+    }
+    if (url.pathname === '/api/v1/reports/plantings') return route.fulfill({ json: { items: [] } })
+  })
+
+  await openAsOperator(page, '/reports')
+  const start = page.getByLabel('Начало периода', { exact: true })
+  const end = page.getByLabel('Конец периода', { exact: true })
+  await expect(end).toHaveValue('01.01.2026, 13:31')
+
+  latest = '2026-01-01T10:35:00Z'
+  await expect(end).toHaveValue('01.01.2026, 13:36')
+  await start.fill('01.01.2026, 13:00')
+  latest = '2026-01-01T10:40:00Z'
+  await expect(page.getByText('1 янв. 2026 г., 13:41', { exact: false })).toBeVisible()
+  await expect(start).toHaveValue('01.01.2026, 13:00')
+  await expect(end).toHaveValue('01.01.2026, 13:36')
+
+  const applied = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === '/api/v1/reports/zones'
+      && url.searchParams.get('from') === '2026-01-01T10:00:00.000Z'
+      && url.searchParams.get('to') === '2026-01-01T10:36:00.000Z'
+  })
+  await page.getByRole('button', { name: 'Применить' }).click()
+  await applied
+})
+
+test('календарь доступен с клавиатуры и передаёт московское время в UTC', async ({ page }) => {
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/reports/zones') {
+      return route.fulfill({ json: { from: url.searchParams.get('from'), to: url.searchParams.get('to'), items: [], totals: {} } })
+    }
+    if (url.pathname === '/api/v1/reports/plantings') return route.fulfill({ json: { items: [] } })
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+  await openAsOperator(page, '/reports')
+  const end = page.getByLabel('Конец периода', { exact: true })
+  const calendar = page.getByRole('button', { name: 'Календарь · конец периода' })
+  await calendar.click()
+  const dialog = page.getByRole('dialog', { name: 'Конец периода' })
+  const firstDay = dialog.getByRole('button', { name: '1 января 2026 г.', exact: true })
+  await expect(firstDay).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(calendar).toBeFocused()
+  await expect(end).toHaveValue('01.01.2026, 13:31')
+
+  await calendar.click()
+  await expect(firstDay).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(dialog.getByRole('button', { name: '2 января 2026 г.', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog.getByLabel('Время').fill('14:20')
+  await dialog.getByRole('button', { name: 'Выбрать' }).click()
+  await expect(end).toHaveValue('02.01.2026, 14:20')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+  const start = page.getByLabel('Начало периода', { exact: true })
+  await start.fill('31.02.2026, 13:00')
+  const apply = page.getByRole('button', { name: 'Применить' })
+  await apply.click()
+  await expect(page.getByRole('alert')).toContainText('ДД.ММ.ГГГГ')
+  await start.fill('01.01.2026, 13:00')
+  const applied = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === '/api/v1/reports/zones' && url.searchParams.get('to') === '2026-01-02T11:20:00.000Z'
+  })
+  await apply.click()
+  await applied
 })
 
 test('на ширине 768 px меню доступно по имени и с клавиатуры', async ({ page }) => {
@@ -223,6 +302,13 @@ test('E14: прямой маршрут требует входа, пароль �
   const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]))
   expect(stored).not.toContain(token)
 
+  await expect(page.getByRole('button', { name: 'Выйти', exact: true })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Профиль и настройки', exact: true }).click()
+  await expect(page.getByRole('heading', { name: credentials.username, exact: true })).toBeVisible()
+  await page.getByRole('link', { name: /Оформление/ }).click()
+  await expect(page).toHaveURL('/appearance')
+  await page.getByRole('link', { name: 'Профиль', exact: true }).click()
+  await expect(page).toHaveURL('/profile')
   await page.getByRole('button', { name: 'Выйти' }).click()
   await expect(page).toHaveURL('/login')
   await expect(page.getByText('Вода в баке')).toHaveCount(0)
@@ -477,7 +563,7 @@ test('T029: ошибка сохранения зоны оставляет имя
   let sequence = 0
   await intercept(page, (route, url) => {
     const req = route.request()
-    if (url.pathname === '/api/v1/farm') return route.fulfill({ json: { id: 1, name: 'Ферма', greenhouses: [{ id: 1, name: 'Теплица 1', zones }] } })
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [{ id: 1, name: 'Ферма', greenhouses: [{ id: 1, name: 'Теплица 1', zones }] }] } })
     if (url.pathname === '/api/v1/crops') return route.fulfill({ json: { items: [crop] } })
     if (url.pathname === '/api/v1/zones') {
       const draft = req.postDataJSON() as Pick<Zone, 'name' | 'area_m2' | 'greenhouse_id'>
@@ -506,4 +592,29 @@ test('T029: ошибка сохранения зоны оставляет имя
   await page.getByRole('button', { name: 'Удалить Зона E' }).click()
   await dialog.getByRole('button', { name: 'Удалить', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Зона E' })).toHaveCount(0)
+})
+
+
+test('тему входа можно менять до авторизации, выбор и иллюстрация сохраняются', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/login')
+  const selector = page.getByRole('combobox', { name: 'Тема оформления' })
+  const artwork = page.locator('.login-illustration canvas')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(artwork).toBeInViewport()
+  await expect.poll(() => artwork.evaluate((canvas: HTMLCanvasElement) =>
+    canvas.width > 0 && !!canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data.some((value, index) => index % 4 === 3 && value > 0),
+  )).toBe(true)
+  await selector.selectOption('light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.reload()
+  await expect(selector).toHaveValue('light')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.setViewportSize({ width: 375, height: 812 })
+  const form = await page.getByRole('button', { name: 'Войти', exact: true }).boundingBox()
+  const drawing = await artwork.boundingBox()
+  expect(form!.y + form!.height).toBeLessThan(drawing!.y)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  await selector.selectOption('dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })

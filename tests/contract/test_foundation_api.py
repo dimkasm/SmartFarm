@@ -46,7 +46,8 @@ def test_spa_routes_do_not_shadow_swagger_or_api(operator, tmp_path, monkeypatch
     (tmp_path / "assets/entry.js").write_text("/* entry */")
     (tmp_path / "index.html").write_text("<main>SmartFarm</main>")
     with TestClient(create_app()) as client:
-        for path in ("/", "/login", "/farm", "/zones/1", "/resources", "/alerts", "/reports"):
+        for path in ("/", "/login", "/farm", "/farms", "/farms/1", "/greenhouses/2", "/zones/1",
+                     "/resources", "/alerts", "/reports", "/profile", "/appearance"):
             page = client.get(path)
             assert page.status_code == 200 and page.text == "<main>SmartFarm</main>"
             assert page.headers["Cache-Control"] == "no-cache"

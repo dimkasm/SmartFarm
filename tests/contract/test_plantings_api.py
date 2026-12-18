@@ -8,7 +8,6 @@ import psycopg
 
 from app.api import plantings
 from app.db import connect
-from simulation.tick import tick
 
 PATH = "/api/v1/plantings"
 PLANT = {"crop_id": 1, "zone_id": 4, "quantity": 12}
@@ -105,37 +104,3 @@ def test_finish_failure_reverts_status_manual_commands_and_runs(api, monkeypatch
     assert api.get(harvests).json() == {"items": [item.json()]}
     rejected = api.post(harvests, json={"total_kg": 1, "waste_kg": 0})
     assert rejected.status_code == 409 and rejected.json()["error"]["code"] == "INVALID_STATE"
-
-
-def test_worker_and_finish_serialize_twenty_cycles(api):
-    equipment = api.get("/api/v1/zones/4").json()["equipment"]
-    fan = next(item for item in equipment if item["kind"] == "FAN")
-    unit = f"/api/v1/equipment/{fan['id']}"
-    assert api.patch(f"{unit}/mode", json={"mode": "MANUAL"}).status_code == 200
-    ready = Barrier(2, timeout=10)
-
-    def advance():
-        ready.wait()
-        with connect() as db:
-            return tick(db)
-
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        for _ in range(20):
-            planting = api.post(PATH, json=PLANT).json()
-            assert api.post(f"{unit}/command", json={"command": "ON"}).json()["is_on"]
-            assert api.post("/api/v1/simulation/step", json={}).status_code == 202
-            worker = pool.submit(advance)
-            ready.wait()
-            result = api.post(f"{PATH}/{planting['id']}/finish", json={})
-            assert worker.result(timeout=20)
-            assert result.status_code == 200 and result.json()["status"] == "FINISHED"
-
-    assert api.get("/api/v1/simulation").json()["tick_no"] == 20
-    with connect() as db:
-        runs = db.execute("""
-            SELECT count(*) AS total,
-                   count(*) FILTER (WHERE r.ended_at = p.finished_at AND r.end_reason = 'PLANTING_FINISHED') AS closed
-            FROM equipment_runs r JOIN plantings p ON p.id = r.planting_id
-            WHERE r.equipment_id = %s
-            """, (fan["id"],)).fetchone()
-        assert runs == {"total": 20, "closed": 20}

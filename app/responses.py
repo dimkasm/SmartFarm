@@ -43,16 +43,26 @@ class Zone(BaseModel):
     active_planting_id: int | None
 
 
+class CatalogZone(Zone):
+    has_history: bool
+
+
 class Greenhouse(BaseModel):
     id: int
     name: str
-    zones: list[Zone]
+    area_m2: Number | None
+    layout_version: int
+    zones: list[CatalogZone]
 
 
 class Farm(BaseModel):
     id: int
     name: str
     greenhouses: list[Greenhouse]
+
+
+class Farms(BaseModel):
+    items: list[Farm]
 
 
 class Thresholds(BaseModel):
@@ -66,6 +76,7 @@ class Thresholds(BaseModel):
 
 class Crop(Thresholds):
     id: int
+    crop_type: str
     name: str
     growth_days: int
     yield_kg_m2: Number
@@ -169,6 +180,20 @@ class Resources(BaseModel):
 class Dashboard(BaseModel):
     simulation: SimState
     resources: Resources
+    zones: list[ZoneOverview]
+    active_alert_count: int
+
+
+class FarmAlertCounts(BaseModel):
+    WARNING: int
+    CRITICAL: int
+
+
+class AllFarmsDashboard(BaseModel):
+    simulation: None
+    resources: None
+    farm_simulations: dict[int, SimState]
+    farm_alert_counts: dict[int, FarmAlertCounts]
     zones: list[ZoneOverview]
     active_alert_count: int
 
