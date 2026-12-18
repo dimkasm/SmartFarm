@@ -127,6 +127,8 @@ def test_farm_scope_applies_to_queries_writes_and_worker(api):
 def test_greenhouse_layout_is_atomic_and_keeps_planting_snapshots(api):
     first = call(api, "GET", "/farm")["greenhouses"][0]
     before = call(api, "GET", "/zones/1")["planting"]
+    period = {**PERIOD, "zone_id": 1}
+    original_report = call(api, "GET", "/reports/plantings", params=period)
     zones = [{"id": zone["id"], "name": zone["name"], "area_m2": 25} for zone in first["zones"]]
     zones += [{"name": "C", "area_m2": 25}, {"name": "D", "area_m2": 25}]
     layout = {"name": "Теплица 1", "area_m2": 100, "layout_version": first["layout_version"], "zones": zones}
@@ -148,6 +150,16 @@ def test_greenhouse_layout_is_atomic_and_keeps_planting_snapshots(api):
         ],
     })["error"]["code"] == "HISTORY_EXISTS"
     assert call(api, "GET", "/farm")["greenhouses"][0] == result
+    patched = call(api, "PATCH", "/zones/1", json={"area_m2": 24})
+    assert patched["area_m2"] == 24
+    assert call(api, "GET", "/zones/1")["planting"] == before
+    assert call(api, "GET", "/reports/plantings", params=period) == original_report
+
+    call(api, "POST", f'/plantings/{before["id"]}/finish', json={})
+    replacement = call(api, "POST", "/plantings", 201, json={
+        "zone_id": 1, "crop_id": before["crop_id"], "quantity": before["quantity"],
+    })
+    assert replacement["area_m2_snapshot"] == 24
 
     new_house = call(api, "POST", "/greenhouses", 201, json={
         "name": "Рассада", "area_m2": 60, "zones": [{"name": "Первая", "area_m2": 35}],
