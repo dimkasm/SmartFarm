@@ -10,6 +10,7 @@ export function useResource<T>(path: string | null, interval?: number, fetchReso
   const [snapshot, setSnapshot] = useState<{ path: string; data?: T; error?: string }>()
   const [revision, setRevision] = useState(0)
   const refresh = useCallback(() => setRevision((value) => value + 1), [])
+  const reload = useCallback(() => { setSnapshot(undefined); refresh() }, [refresh])
 
   const update = useCallback((transform: (data: T) => T) => {
     setSnapshot((previous) => previous?.path === path && previous.data !== undefined
@@ -47,7 +48,7 @@ export function useResource<T>(path: string | null, interval?: number, fetchReso
   }, [path, interval, revision, fetchResource])
 
   const current = snapshot?.path === path ? snapshot : undefined
-  return { data: current?.data, error: current?.error, loading: path !== null && !current, refresh, update }
+  return { data: current?.data, error: current?.error, loading: path !== null && !current, refresh, reload, update }
 }
 
 export function useAction() {

@@ -2,7 +2,7 @@ import { ChevronRight, Droplets, Fan, Sprout, Star, Thermometer } from 'lucide-r
 import { useEffect, useState } from 'react'
 import { endpoint, mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
-import type { Alert, Farm, Items, Page, Planting, Reading, Scenario, Sensor, ZoneOverview } from '../api/types'
+import type { Alert, EquipmentMode, Farm, Items, Page, Planting, Reading, Scenario, Sensor, ZoneOverview } from '../api/types'
 import { EquipmentControls } from '../components/EquipmentControls'
 import { HarvestPanel } from '../components/HarvestPanel'
 import { TimeChart } from '../components/TimeChart'
@@ -14,10 +14,13 @@ import { Badge, Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '..
 import { catalogReturn } from '../navigation'
 import { alertReading, orderAlerts, plantingTiming } from '../farmModel'
 import { alertNames, date, number, scenarioNames, timestamp } from '../format'
+import { ZoneAssistant } from './Assistant'
 
-export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZone, selectedEvent, refreshOverview }: {
+interface IrrigationRecord { started_at: string; ended_at: string | null; mode: EquipmentMode }
+
+export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZone, details, refreshOverview, showAssistant }: {
   id: number; simulatedAt?: string; farm?: Farm; starred: boolean; toggleStar: (id: number) => void; recordZone: (id: number) => void;
-  selectedEvent?: number; refreshOverview: () => void
+  details: URLSearchParams; refreshOverview: () => void; showAssistant: boolean
 }) {
   const path = `/zones/${id}`
   const zone = useResource<ZoneOverview>(path, 2000)
@@ -26,6 +29,11 @@ export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZon
   const period = customPeriod ?? (simulatedAt ? recentPeriod(simulatedAt) : undefined)
   const history = useResource<Items<Reading>>(period && zone.data ? endpoint(`${path}/readings`, { from: period.from, to: period.to }) : null, 2500)
   const events = useResource<Page<Alert>>(zone.data ? endpoint('/alerts', { active_only: 'true', zone_id: id, limit: 50 }) : null, 2500)
+  const selectedEvent = Number(details.get('event')) || undefined
+  const readingId = details.get('reading')
+  const runId = details.get('irrigation')
+  const selectedReading = useResource<Reading>(readingId && /^[1-9]\d*$/.test(readingId) ? `${path}/readings/${readingId}` : null)
+  const selectedRun = useResource<IrrigationRecord>(runId && /^[1-9]\d*$/.test(runId) ? `${path}/irrigation/${runId}` : null)
   const action = useAction()
   const availableId = zone.data?.id
   useEffect(() => {
@@ -56,6 +64,24 @@ export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZon
     <Notice message={zone.error} retry={zone.refresh} stale={!!data} />
     {zone.loading && <Loading />}
     {data && <div className="stack">
+      {readingId && <Panel title="Выбранное показание">
+        <Notice message={selectedReading.error} retry={selectedReading.refresh} />
+        {selectedReading.loading && <Loading label="Загрузка показания…" />}
+        {selectedReading.data && <div className="row">
+          <strong>{selectedReading.data.kind === 'MOISTURE' ? 'Влажность почвы' : 'Температура'}</strong>
+          <span>{number(selectedReading.data.value, 4)} {selectedReading.data.kind === 'MOISTURE' ? '%' : '°C'}</span>
+          <time dateTime={selectedReading.data.measured_at}>{timestamp(selectedReading.data.measured_at)}</time>
+        </div>}
+      </Panel>}
+      {runId && <Panel title="Выбранный запуск полива">
+        <Notice message={selectedRun.error} retry={selectedRun.refresh} />
+        {selectedRun.loading && <Loading label="Загрузка записи о поливе…" />}
+        {selectedRun.data && <div className="row">
+          <strong>{selectedRun.data.mode === 'AUTO' ? 'Автоматический полив' : 'Ручной полив'}</strong>
+          <span>Запуск <time dateTime={selectedRun.data.started_at}>{timestamp(selectedRun.data.started_at)}</time></span>
+          {selectedRun.data.ended_at && <span>Окончание <time dateTime={selectedRun.data.ended_at}>{timestamp(selectedRun.data.ended_at)}</time></span>}
+        </div>}
+      </Panel>}
       <div className="zone-intro">
         <Panel title="Посадка" className="zone-planting" action={<Sprout size={21} />}>
           {data.planting ? <><strong>{data.planting.crop_name} <small>· {data.planting.quantity} раст.</small></strong>
@@ -69,6 +95,7 @@ export function ZonePage({ id, simulatedAt, farm, starred, toggleStar, recordZon
           <a className="inline-link" href="#zone-equipment">Управление оборудованием</a>
         </Panel>
       </div>
+      {farm && showAssistant && <ZoneAssistant key={data.id} farm={farm} zone={data} refresh={refresh} />}
       {otherZones.length > 0 && <nav className="siblings row" aria-label="Другие зоны теплицы"><small>В этой теплице</small>{otherZones.map((item) =>
         <Link key={item.id} className="button compact" href={`/zones/${item.id}`}>{item.name}</Link>)}</nav>}
       <Panel title="События зоны" action={<Link className="text-link" href={`/alerts?zone=${id}`}>Журнал зоны</Link>}>

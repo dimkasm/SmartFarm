@@ -187,3 +187,76 @@ export interface PlantingReport {
 }
 export interface Items<T> { items: T[] }
 export interface Page<T> extends Items<T> { total: number }
+
+export type BriefingTarget = { farm_id: Id } & (
+  | { kind: 'zone'; zone_id: Id; reading_id?: Id | null; run_id?: Id | null }
+  | { kind: 'alerts'; zone_id: Id | null; event_id: Id }
+  | { kind: 'resources' }
+  | { kind: 'dashboard' }
+)
+
+export interface BriefingFact {
+  kind: string
+  label: string
+  at?: string | null
+  value?: string | null
+  unit?: string | null
+  threshold?: string | null
+  status?: string | null
+  target: BriefingTarget
+}
+
+export interface BriefingWarning {
+  id: string
+  code: string
+  priority: 'high' | 'medium'
+  title: string
+  explanation: string
+  rule: string
+  at: string | null
+  facts: BriefingFact[]
+  target: BriefingTarget
+}
+
+export interface FarmBriefingData {
+  farm_id: Id
+  farm_name: string
+  generated_at: string
+  data_as_of: string | null
+  time_mode: 'simulation' | 'historical'
+  completeness: 'complete' | 'partial' | 'none'
+  explanation_source: 'template' | 'model'
+  items: BriefingWarning[]
+  water: BriefingFact | null
+  zones: { name: string; zone_id: Id; last_irrigation: BriefingFact | null }[]
+  unavailable: string[]
+  telegram_bot_username?: string | null
+  telegram_bot_enabled?: boolean
+}
+
+export type AssistantDraft = { kind: 'prepare_step' }
+  | { kind: 'prepare_acknowledgement'; alert_id: Id }
+  | { kind: 'prepare_refill'; quantity_l: number }
+  | { kind: 'prepare_stop_irrigation'; zone_id: Id }
+
+export interface AssistantProposal {
+  title: string
+  detail: string
+  expires_at: string
+  target: BriefingTarget
+  token: string
+}
+
+export interface AssistantAnswer {
+  farm_id: Id
+  source: 'model' | 'local'
+  message: string
+  evidence: BriefingFact[]
+  proposal: AssistantProposal | null
+}
+
+export interface AssistantReceipt {
+  message: string
+  status: 'completed' | 'scheduled'
+  target: BriefingTarget
+}

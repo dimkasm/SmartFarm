@@ -26,8 +26,13 @@ services:
         format: raw
       - path: .env.operator
         format: raw
+      - path: .env.polza
+        format: raw
+        required: false
     environment:
       DATABASE_URL: postgresql://smartfarm@db/smartfarm
+      SMARTFARM_BRIEFING_READING_MAX_AGE_MINUTES: ${SMARTFARM_BRIEFING_READING_MAX_AGE_MINUTES:-10}
+      SMARTFARM_TELEGRAM_BOT_USERNAME: ${SMARTFARM_TELEGRAM_BOT_USERNAME:-}
     networks: [default, database]
     depends_on:
       db:
@@ -58,6 +63,25 @@ services:
       timeout: 5s
       retries: 6
       start_period: 5s
+    restart: on-failure
+  telegram:
+    profiles: [telegram]
+    image: *app_image
+    pull_policy: never
+    networks: [default, database]
+    command: ["python", "-m", "app.telegram"]
+    env_file:
+      - path: .env.postgres
+        format: raw
+      - path: .env.telegram
+        format: raw
+        required: false
+    environment:
+      DATABASE_URL: postgresql://smartfarm@db/smartfarm
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 35s
     restart: on-failure
 volumes:
   pgdata:

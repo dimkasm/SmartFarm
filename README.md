@@ -32,6 +32,8 @@ docker compose up -d --build --wait
 
 Проверка: `curl -fsS http://127.0.0.1:8000/api/v1/health` и `docker compose ps`. PostgreSQL не публикует порт, а веб-приложение доступно только на localhost. Worker запускается после миграций и seed; его healthcheck проверяет действующего лидера и свежий heartbeat хотя бы одной фермы. Состояние каждой фермы проверяется отдельно через `GET /api/v1/simulation?farm=<id>` с JWT. Повторный запуск сохраняет данные; для независимого стенда используйте другое имя проекта и порт, например `HTTP_PORT=8099 docker compose -p smartfarm-check up -d --build --wait`.
 
+В разделе «Дежурный» можно задавать вопросы о ферме и подтверждать действия. На странице зоны доступен отдельный диалог о её показаниях и поливе. Раздел «Сводка» показывает приоритетные проверки и команды Telegram для выбранной фермы. [Помощник и Polza.ai](docs/farm-assistant.md) · [Сводка](docs/farm-briefing.md) · [Telegram-бот](docs/farm-telegram.md)
+
 ### Разработка React
 
 ```sh

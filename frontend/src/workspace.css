@@ -414,3 +414,33 @@
 .profile-setting > span { flex: 1; display: grid; gap: 2px; }
 .profile-setting > svg { color: var(--green); }
 .profile-logout.button { color: var(--bad-ink); }
+.profile-feature {
+  border-top: 1px solid var(--line); display: flex; align-items: center;
+  gap: 12px; min-height: 64px; padding: 11px 9px;
+}
+.profile-feature-icon {
+  display: grid; place-items: center; flex: 0 0 32px; height: 32px;
+  border-radius: 9px; background: var(--accent-soft); color: var(--green);
+}
+.profile-feature-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.profile-feature-copy small { color: var(--muted); line-height: 1.45; }
+.profile-switch {
+  appearance: none; flex: 0 0 44px; width: 44px; height: 26px; min-height: 0;
+  display: grid; align-items: center;
+  margin: 0; padding: 3px; border: 1px solid var(--control-line);
+  border-radius: 99px; background: var(--surface-muted); cursor: pointer;
+}
+.profile-switch::before {
+  content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--muted);
+}
+.profile-switch:checked { background: var(--green); border-color: var(--green); }
+.profile-switch:checked::before { transform: translateX(18px); background: var(--surface); }
+.profile-switch:disabled { opacity: .65; cursor: wait; }
+.profile-save { border-top: 1px solid var(--line); padding: 12px 9px 0; }
+.profile-telegram > p { margin-block: 0 12px; }
+.profile-telegram-account { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.profile-telegram-account > svg { color: var(--green); flex: none; }
+.profile-telegram-confirm { margin-block-start: 10px; }
+.report-briefing .panel-head { flex-wrap: wrap; }
+.report-briefing ul { display: grid; gap: 10px; margin-block: 12px 0; padding-inline-start: 20px; }
+.report-briefing p { color: var(--muted); }

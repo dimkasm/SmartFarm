@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
-import type { Alert, Crop, DashboardData, Equipment, Harvest, Movement, Planting, PlantingReport, ReportTotals, Resources, Zone, ZoneOverview, ZoneReport } from '../src/api/types'
+import type { Alert, AssistantAnswer, AssistantProposal, Crop, DashboardData, Equipment, FarmBriefingData, Harvest, Movement, Planting, PlantingReport, ReportTotals, Resources, Zone, ZoneOverview, ZoneReport } from '../src/api/types'
 
 const simulatedAt = '2026-01-01T10:30:00Z'
 const resources: Resources = { water_l: 180, water_price_per_l: 0.1, energy_price_per_kwh: 5 }
@@ -42,6 +42,8 @@ async function intercept(page: Page, handle: (route: Route, url: URL) => Promise
     if (response) return response
     if (url.pathname === '/api/v1/dashboard') return route.fulfill({ json: dashboard })
     if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [{ id: 1, name: 'Ферма браузерных тестов', greenhouses: [] }] } })
+    if (url.pathname === '/api/v1/profile/features') return route.fulfill({ json: { assistant_avatar: true, ai_reports: true, telegram_bot: true } })
+    if (url.pathname === '/api/v1/profile/telegram') return route.fulfill({ json: { bot_username: null, account: null, pending: null } })
     if (url.pathname === '/api/v1/resources') return route.fulfill({ json: resources })
     if (url.pathname === '/api/v1/alerts' || url.pathname === '/api/v1/resources/movements') {
       return route.fulfill({ json: { items: [], total: 0 } })
@@ -49,6 +51,324 @@ async function intercept(page: Page, handle: (route: Route, url: URL) => Promise
     return route.fulfill({ status: 404, json: error('NOT_FOUND', 'Маршрут тестового сервера не найден.') })
   })
 }
+
+function briefingResponse(farmId: number, farmName: string): FarmBriefingData {
+  return {
+    farm_id: farmId, farm_name: farmName, generated_at: '2026-12-16T08:00:00Z', data_as_of: simulatedAt,
+    time_mode: 'simulation', completeness: 'complete', explanation_source: 'template',
+    items: [], zones: [], water: null, unavailable: [],
+  }
+}
+
+test('профиль подключает Telegram только после подтверждения выбранного аккаунта', async ({ page }) => {
+  const path = '/api/v1/profile/telegram'
+  const url = 'https://t.me/SmartFarmTestBot?start=browser-test'
+  const expiresAt = new Date(Date.now() + 600_000).toISOString()
+  const account = { chat_id: '123456789', telegram_username: 'farm_operator' }
+  const requestId = 'c0bf7965-4450-4af1-9498-2f33eba43149'
+  let state: 'initial' | 'waiting' | 'claimed' | 'linked' = 'initial'
+  await intercept(page, (route, target) => {
+    if (target.pathname === path && route.request().method() === 'GET') return route.fulfill({ json: {
+      bot_username: 'SmartFarmTestBot',
+      account: state === 'linked' ? account : null,
+      pending: state === 'waiting' || state === 'claimed'
+        ? { request_id: requestId, expires_at: expiresAt, account: state === 'claimed' ? account : null } : null,
+    } })
+    if (target.pathname === `${path}/link`) {
+      state = 'waiting'
+      return route.fulfill({ json: { url, expires_at: expiresAt } })
+    }
+    if (target.pathname === `${path}/confirm`) {
+      expect(state).toBe('claimed')
+      expect(route.request().postDataJSON()).toEqual({ request_id: requestId })
+      state = 'linked'
+      return route.fulfill({ json: account })
+    }
+    if (target.pathname === path && route.request().method() === 'DELETE') {
+      expect(state).toBe('linked')
+      state = 'initial'
+      return route.fulfill({ status: 204 })
+    }
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openAsOperator(page, '/profile')
+  await page.getByRole('button', { name: 'Подключить Telegram' }).click()
+  await expect(page.getByRole('link', { name: 'Открыть Telegram' })).toHaveAttribute('href', url)
+  await expect(page.getByRole('button', { name: 'Подтвердить подключение' })).toHaveCount(0)
+  state = 'claimed'
+  await expect(page.getByText('@farm_operator', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Подтвердить подключение' }).click()
+  await expect(page.getByText('Подключён', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Отключить', exact: true }).click()
+  await page.getByRole('button', { name: 'Отключить Telegram', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Подключить Telegram' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('кнопка Сохранить применяет черновик и меняет видимость кнопок ИИ и Telegram', async ({ page }) => {
+  const settings = { assistant_avatar: false, ai_reports: true, telegram_bot: true }
+  const saves: Partial<typeof settings>[] = []
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/profile/features') {
+      if (route.request().method() === 'PATCH') {
+        const { changes } = route.request().postDataJSON() as { changes: Partial<typeof settings> }
+        saves.push(changes)
+        Object.assign(settings, changes)
+      }
+      return route.fulfill({ json: settings })
+    }
+    if (url.pathname === '/api/v1/farms/1/assistant') return route.fulfill({ json: {
+      farm_id: 1, source: 'model', message: 'Проверьте остаток воды.', evidence: [], proposal: null,
+    } })
+  })
+  await openAsOperator(page, '/profile')
+  const avatarSetting = page.getByRole('switch', { name: 'ИИ-аватар' })
+  const reportsSetting = page.getByRole('switch', { name: 'ИИ-отчёты' })
+  const telegramSetting = page.getByRole('switch', { name: 'Telegram-бот' })
+  const telegramCard = page.getByRole('heading', { name: 'Telegram', exact: true })
+  const save = page.getByRole('button', { name: 'Сохранить', exact: true })
+  const openProfile = page.getByRole('link', { name: 'Профиль и настройки', exact: true })
+  const openReports = page.getByRole('link', { name: 'Отчёты', exact: true })
+  const openAssistant = page.getByRole('link', { name: 'Дежурный', exact: true })
+  const openBriefing = page.getByRole('navigation', { name: 'Разделы SmartFarm' }).getByRole('link', { name: 'Сводка', exact: true })
+  const reportButton = page.getByRole('button', { name: 'Сформировать разбор' })
+  const avatarButton = page.getByRole('button', { name: 'ИИ-аватар' })
+  await expect(save).toBeDisabled()
+  await expect(openBriefing).toBeVisible()
+  await expect(openAssistant).toHaveCount(0)
+  await reportsSetting.click()
+  await expect(save).toBeEnabled()
+  await expect(openBriefing).toBeVisible()
+  await openReports.click()
+  await expect(reportButton).toBeVisible()
+  expect(saves).toHaveLength(0)
+
+  await openProfile.click()
+  await expect(reportsSetting).toBeChecked()
+  await avatarSetting.click()
+  await reportsSetting.click()
+  await telegramSetting.click()
+  await expect(telegramCard).toBeVisible()
+  await save.click()
+  await expect(page.getByText('Настройки сохранены')).toBeVisible()
+  await expect(telegramCard).toHaveCount(0)
+  await expect(openBriefing).toHaveCount(0)
+  await expect(openAssistant).toBeVisible()
+  expect(saves).toEqual([{ assistant_avatar: true, ai_reports: false, telegram_bot: false }])
+
+  await openReports.click()
+  await expect(reportButton).toHaveCount(0)
+  await openAssistant.click()
+  await expect(avatarButton).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Сколько воды в баке?' }).click()
+  await expect(page.getByText('Проверьте остаток воды.')).toBeVisible()
+  await expect(page.locator('.assistant-avatar')).toBeVisible()
+  await avatarButton.click()
+  await expect(page.locator('.assistant-avatar')).toHaveCount(0)
+  await avatarButton.click()
+  await expect(page.locator('.assistant-avatar')).toBeVisible()
+
+  await openProfile.click()
+  await expect(avatarSetting).toBeChecked()
+  await expect(reportsSetting).not.toBeChecked()
+  await avatarSetting.click()
+  await reportsSetting.click()
+  await telegramSetting.click()
+  await save.click()
+  await expect(telegramCard).toBeVisible()
+  await expect(openAssistant).toHaveCount(0)
+  await expect(openBriefing).toBeVisible()
+  await openReports.click()
+  await expect(reportButton).toBeVisible()
+  await openProfile.click()
+  await reportsSetting.click()
+  await telegramSetting.click()
+  await save.click()
+  await expect(openBriefing).toHaveCount(0)
+  await expect(openAssistant).toHaveCount(0)
+  await expect(openReports).toBeVisible()
+  await page.getByRole('link', { name: 'Обзор', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Сводка по ферме' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Открыть дежурного' })).toHaveCount(0)
+  await page.evaluate(() => {
+    history.pushState(null, '', '/assistant')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page.getByRole('heading', { name: 'Раздел выключен' })).toBeVisible()
+  await expect(avatarButton).toHaveCount(0)
+})
+
+test('дежурный показывает источник и исполняет команду только после подтверждения', async ({ page }) => {
+  const proposal: AssistantProposal = {
+    title: 'Добавить 12 л воды', detail: 'Пополнение попадёт в журнал ресурсов.',
+    expires_at: '2026-12-17T13:00:00Z', target: { kind: 'resources', farm_id: 1 }, token: 'test-confirmation-token',
+  }
+  let executions = 0
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [
+      { id: 1, name: 'Северная', greenhouses: [] }, { id: 2, name: 'Долина', greenhouses: [] },
+    ] } })
+    if (url.pathname === '/api/v1/farms/1/assistant') {
+      const { question, history } = route.request().postDataJSON()
+      if (question === 'А теперь что?') {
+        expect(history).toEqual([
+          { role: 'user', content: 'Добавь 12 л воды' }, { role: 'assistant', content: 'Подготовил действие.' },
+        ])
+        return route.fulfill({ json: { farm_id: 1, source: 'model', message: 'Сверьте остаток.', proposal: null, evidence: [] } })
+      }
+      expect(question).toBe('Добавь 12 л воды')
+      const answer: AssistantAnswer = {
+        farm_id: 1, source: 'model', message: 'Подготовил действие.', proposal,
+        evidence: [{ kind: 'water', label: 'Остаток воды', value: '180', unit: 'л', target: proposal.target }],
+      }
+      return route.fulfill({ json: answer })
+    }
+    if (url.pathname === '/api/v1/farms/1/assistant/execute') {
+      expect(route.request().postDataJSON()).toEqual({ token: proposal.token })
+      executions++
+      return route.fulfill({ json: { message: 'Пополнение записано.', status: 'completed', target: proposal.target } })
+    }
+  })
+  await openAsOperator(page, '/?farm=1')
+  await page.getByRole('navigation', { name: 'Разделы SmartFarm' }).getByRole('link', { name: 'Дежурный' }).click()
+  await page.getByLabel('Вопрос дежурному').fill('Добавь 12 л воды')
+  await page.getByRole('button', { name: 'Отправить' }).click()
+  await expect(page.getByRole('link', { name: 'Остаток воды' })).toHaveAttribute('href', '/resources?farm=1')
+  await expect(page.getByRole('heading', { name: 'Требуется подтверждение' })).toBeVisible()
+  await expect(page.getByText('Добавить 12 л воды', { exact: true })).toBeVisible()
+  expect(executions).toBe(0)
+  await page.getByRole('button', { name: 'Подтвердить', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Пополнение записано.')
+  expect(executions).toBe(1)
+  await page.getByLabel('Вопрос дежурному').fill('А теперь что?')
+  await page.getByLabel('Вопрос дежурному').press('Enter')
+  await expect(page.getByRole('log')).toContainText('Сверьте остаток.')
+  await page.getByRole('button', { name: 'Выбрать ферму · Северная' }).click()
+  await page.getByRole('group', { name: 'Рабочая ферма' }).getByRole('link', { name: 'Долина' }).click()
+  await expect(page.getByRole('log')).not.toContainText('Добавь 12 л воды')
+  await expect(page.getByText('Пополнение записано.')).toHaveCount(0)
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+})
+
+test('сводка раскрывает доказательства и предлагает повторить запрос после 503', async ({ page }) => {
+  let attempts = 0
+  await intercept(page, (route, url) => {
+    if (url.pathname !== '/api/v1/farms/1/briefing') return
+    expect(route.request().method()).toBe('GET')
+    if (++attempts === 1) return route.fulfill({ status: 503, json: error('DB_UNAVAILABLE', 'База данных недоступна.') })
+    const target = { kind: 'zone', zone_id: 7, farm_id: 1, reading_id: 21 } as const
+    const data: FarmBriefingData = {
+      ...briefingResponse(1, 'Ферма браузерных тестов'), completeness: 'partial',
+      telegram_bot_username: 'SmartFarmTestBot',
+      unavailable: ['Зона B. Проверка влажности недоступна.'],
+      items: [{
+        id: 'moisture:7', code: 'LOW_MOISTURE', priority: 'medium', title: 'Влажность ниже порога',
+        explanation: 'Проверьте полив.', rule: 'Свежая влажность строго ниже порога.',
+        at: simulatedAt, target, facts: [{ kind: 'moisture', label: 'Влажность почвы',
+          value: '32.0000', threshold: '35.0000', unit: '%', at: simulatedAt, target }],
+      }],
+    }
+    return route.fulfill({ json: data })
+  })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openAsOperator(page, '/?farm=1')
+  expect(attempts).toBe(0)
+  await page.getByRole('link', { name: 'Сводка по ферме' }).click()
+  await expect(page).toHaveURL('/briefing?farm=1')
+  const region = page.getByRole('region', { name: 'Результат сводки' })
+  await expect(region.getByRole('alert')).toContainText('База данных недоступна')
+  await region.getByRole('button', { name: 'Повторить' }).click()
+  await expect(region.getByRole('heading', { name: 'Влажность ниже порога' })).toBeVisible()
+  await expect(region.getByText('Данные неполные')).toBeVisible()
+  await expect(region.getByRole('link', { name: 'Открыть бота в Telegram' })).toHaveAttribute('href', 'https://t.me/SmartFarmTestBot')
+  await expect(region.getByText('32 %', { exact: true }).first()).toBeVisible()
+  await expect(region.getByText('Порог 35 %', { exact: true }).first()).toBeVisible()
+  await expect(region.getByText('Свежая влажность строго ниже порога.')).toBeHidden()
+  await region.getByText('Почему?', { exact: true }).click()
+  await expect(region.getByText('Свежая влажность строго ниже порога.')).toBeVisible()
+  await expect(region.getByRole('link', { name: 'Влажность почвы' })).toHaveAttribute('href', '/zones/7?reading=21&farm=1')
+  await region.getByRole('button', { name: /Высокий/ }).click()
+  await expect(region.getByRole('heading', { name: 'Влажность ниже порога' })).toHaveCount(0)
+  await region.getByRole('button', { name: /Средний/ }).click()
+  await expect(region.getByRole('heading', { name: 'Влажность ниже порога' })).toBeVisible()
+  await region.getByText('Недоступные проверки (1)').click()
+  await expect(region.getByText('Зона B. Проверка влажности недоступна.')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+})
+
+test('сводка ждёт выбора фермы и игнорирует запоздавший ответ после переключения', async ({ page }) => {
+  const delayed = Promise.withResolvers<void>()
+  let calls = 0
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/farms') return route.fulfill({ json: { items: [
+      { id: 1, name: 'Северная', greenhouses: [] }, { id: 2, name: 'Долина', greenhouses: [] },
+    ] } })
+    if (url.pathname === '/api/v1/farms/1/briefing') {
+      calls++
+      return delayed.promise.then(() => route.fulfill({ json: briefingResponse(1, 'Запоздалая сводка') }))
+    }
+    if (url.pathname === '/api/v1/farms/2/briefing') {
+      calls++
+      return route.fulfill({ json: briefingResponse(2, 'Долина') })
+    }
+  })
+  await openAsOperator(page, '/briefing?farm=all')
+  const region = page.getByRole('region', { name: 'Результат сводки' })
+  await expect(page.getByRole('heading', { name: 'Выберите ферму для сводки' })).toBeVisible()
+  expect(calls).toBe(0)
+  await page.getByRole('main').getByRole('link', { name: 'Северная' }).click()
+  await expect(region.getByText('Формируем сводку…', { exact: true })).toBeVisible()
+  await expect.poll(() => calls).toBe(1)
+  const sidebar = page.getByRole('button', { name: /Выбрать ферму · Северная/ })
+  await sidebar.click()
+  await page.getByRole('group', { name: 'Рабочая ферма' }).getByRole('link', { name: 'Долина', exact: true }).click()
+  delayed.resolve()
+  await expect(page).toHaveURL('/briefing?farm=2')
+  await expect(region.getByText('По доступным данным предупреждений нет.')).toBeVisible()
+  await expect(region.getByText('Запоздалая сводка')).toHaveCount(0)
+  expect(calls).toBe(2)
+})
+
+test('дежурный зоны отправляет её ID и подтверждает остановку ручного полива', async ({ page }) => {
+  const zone: ZoneOverview = {
+    ...emptyZone, id: 8, name: 'Рассада', equipment: [{
+      id: 80, zone_id: 8, kind: 'PUMP', mode: 'MANUAL', is_on: true, manual_requested: true, power_kw: 0.3, flow_l_min: 1,
+    }],
+  }
+  const target = { kind: 'zone', zone_id: 8, farm_id: 1 } as const
+  let executions = 0
+  await intercept(page, (route, url) => {
+    if (url.pathname === '/api/v1/zones/8') return route.fulfill({ json: zone })
+    if (url.pathname === '/api/v1/plantings' || url.pathname === '/api/v1/zones/8/readings') return route.fulfill({ json: { items: [] } })
+    if (url.pathname === '/api/v1/farms/1/assistant') {
+      expect(route.request().postDataJSON()).toMatchObject({ zone_id: 8 })
+      return route.fulfill({ json: { farm_id: 1, source: 'model', message: 'Полив запущен вручную.', proposal: null,
+        evidence: [{ kind: 'equipment', label: 'Рассада · ручной полив', target }] } })
+    }
+    if (url.pathname === '/api/v1/farms/1/assistant/prepare') {
+      expect(route.request().postDataJSON()).toEqual({ zone_id: 8, kind: 'prepare_stop_irrigation' })
+      return route.fulfill({ json: { title: 'Остановить полив в зоне Рассада', detail: 'Ручной режим', target,
+        expires_at: '2026-12-17T13:00:00Z', token: 'test-stop-irrigation-token' } })
+    }
+    if (url.pathname === '/api/v1/farms/1/assistant/execute') {
+      expect(route.request().postDataJSON()).toEqual({ token: 'test-stop-irrigation-token' })
+      executions++
+      return route.fulfill({ json: { message: 'Полив остановлен.', status: 'completed', target } })
+    }
+  })
+  await openAsOperator(page, '/zones/8?farm=1')
+  const assistant = page.getByRole('region', { name: 'Дежурный по зоне' })
+  await assistant.getByRole('button', { name: 'Разобрать зону' }).click()
+  await assistant.getByRole('button', { name: 'Проверь показания и полив этой зоны' }).click()
+  await expect(assistant.getByRole('link', { name: 'Рассада · ручной полив' })).toHaveAttribute('href', '/zones/8?farm=1')
+  await assistant.getByRole('button', { name: 'Остановить ручной полив' }).click()
+  await expect(assistant.getByText('Остановить полив в зоне Рассада')).toBeVisible()
+  expect(executions).toBe(0)
+  await assistant.getByRole('button', { name: 'Подтвердить', exact: true }).click()
+  await expect(assistant.getByRole('status')).toHaveText('Полив остановлен.')
+  expect(executions).toBe(1)
+})
 
 test('ожидание шага, сохранение последнего состояния при 503 и восстановление', async ({ page }) => {
   let phase: 'idle' | 'pending' | 'failure' | 'done' = 'idle'

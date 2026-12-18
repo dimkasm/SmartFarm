@@ -55,22 +55,25 @@ def movements(period: Period, kind: ResourceKind | None = None, limit: Limit = 1
 @router.post("/resources/water/refill", response_model=dto.Refill, responses=error_responses(404, 409))
 def refill(body: RefillRequest, farm: FarmId | None = None):
     with connect() as db:
-        state = lock_state(db, farm)
-        key = str(body.operation_key)
-        try:
-            db.execute("CALL refill_water(%s, %s, %s, %s)",
-                       (state["farm_id"], body.quantity_l, key, state["simulated_at"]))
-        except ForeignKeyViolation:
-            # The routine requires an initialized balance for this farm.
-            raise db_unavailable() from None
-        result = db.execute("""
-            SELECT b.water_l, m.id AS movement_id, m.quantity AS quantity_l
-            FROM resource_movements m JOIN resource_balances b ON b.farm_id = m.farm_id
-            WHERE m.farm_id = %s AND m.operation_key = %s
-            """, (state["farm_id"], key)).fetchone()
-        if result is None:  # Retry skips the insert trigger that validates the balance.
-            raise db_unavailable()
-        return result
+        return refill_locked(db, lock_state(db, farm), body)
+
+
+def refill_locked(db, state, body):
+    key = str(body.operation_key)
+    try:
+        db.execute("CALL refill_water(%s, %s, %s, %s)",
+                   (state["farm_id"], body.quantity_l, key, state["simulated_at"]))
+    except ForeignKeyViolation:
+        # The routine requires an initialized balance for this farm.
+        raise db_unavailable() from None
+    result = db.execute("""
+        SELECT b.water_l, m.id AS movement_id, m.quantity AS quantity_l
+        FROM resource_movements m JOIN resource_balances b ON b.farm_id = m.farm_id
+        WHERE m.farm_id = %s AND m.operation_key = %s
+        """, (state["farm_id"], key)).fetchone()
+    if result is None:  # Retry skips the insert trigger that validates the balance.
+        raise db_unavailable()
+    return result
 
 
 @router.get("/alerts", response_model=dto.Alerts, responses=error_responses(404))
@@ -93,17 +96,25 @@ def alerts(active_only: bool = True, limit: Limit = 100, offset: Offset = 0,
 @router.post("/alerts/{id}/ack", response_model=dto.Alert, responses=error_responses(404, 409))
 def acknowledge(id: RouteId, body: Input, farm: FarmId | None = None):
     with connect() as db:
-        state = lock_state(db, farm)
-        row = db.execute("SELECT * FROM alerts WHERE id = %s AND farm_id = %s", (id, state["farm_id"])).fetchone()
-        if row is None:
-            raise missing()
-        if row["status"] == "RESOLVED":
-            raise conflict("INVALID_STATE", "Это событие уже закрыто.")
-        if row["status"] == "ACKNOWLEDGED":
-            return row
-        return db.execute("""
-            UPDATE alerts SET status = 'ACKNOWLEDGED', acknowledged_at = %s WHERE id = %s RETURNING *
-            """, (state["simulated_at"], id)).fetchone()
+        return acknowledge_locked(db, lock_state(db, farm), id)
+
+
+def read_alert(db, farm_id, alert_id):
+    row = db.execute("SELECT * FROM alerts WHERE id = %s AND farm_id = %s", (alert_id, farm_id)).fetchone()
+    if row is None:
+        raise missing()
+    return row
+
+
+def acknowledge_locked(db, state, alert_id):
+    row = read_alert(db, state["farm_id"], alert_id)
+    if row["status"] == "RESOLVED":
+        raise conflict("INVALID_STATE", "Это событие уже закрыто.")
+    if row["status"] == "ACKNOWLEDGED":
+        return row
+    return db.execute("""
+        UPDATE alerts SET status = 'ACKNOWLEDGED', acknowledged_at = %s WHERE id = %s RETURNING *
+        """, (state["simulated_at"], alert_id)).fetchone()
 
 
 @router.get("/reports/zones", response_model=dto.ZoneReportPage, responses=error_responses(404))

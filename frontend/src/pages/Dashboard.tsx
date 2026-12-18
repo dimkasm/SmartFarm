@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bell, Clock3, Droplets, Fan, LayoutGrid, List, Pause, Play, Sprout, StepForward, Thermometer, Warehouse } from 'lucide-react'
+import { ArrowUpRight, Bell, ClipboardList, Clock3, Droplets, Fan, LayoutGrid, List, Pause, Play, Sprout, StepForward, Thermometer, Warehouse } from 'lucide-react'
 import { useState } from 'react'
 import { mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
@@ -12,8 +12,8 @@ import { alertNames, date, number, time, timestamp } from '../format'
 
 type DashboardResource = ReturnType<typeof useResource<WorkspaceDashboard>>
 
-export function Dashboard({ dashboard, farms, allFarms }: {
-  dashboard: DashboardResource; farms: Farm[]; allFarms: boolean
+export function Dashboard({ dashboard, farms, allFarms, showBriefing, showAssistant }: {
+  dashboard: DashboardResource; farms: Farm[]; allFarms: boolean; showBriefing: boolean; showAssistant: boolean
 }) {
   const { data, error, loading, refresh, update } = dashboard
   const actions = useAction()
@@ -44,7 +44,12 @@ export function Dashboard({ dashboard, farms, allFarms }: {
     .sort(orderAlerts).slice(0, 6)
 
   return <>
-    <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} description={allFarms ? undefined : farms[0]?.name} />
+    <PageTitle title={allFarms ? 'Обзор ферм' : 'Обзор фермы'} description={allFarms ? undefined : farms[0]?.name}>
+      {(showBriefing || showAssistant) && <>
+        {showBriefing && <Link href="/briefing" className="button"><ClipboardList size={16} aria-hidden="true" />Сводка по ферме</Link>}
+        {showAssistant && <Link href="/assistant" className="button">Открыть дежурного<ArrowUpRight size={16} aria-hidden="true" /></Link>}
+      </>}
+    </PageTitle>
     <Notice message={error} stale={!!data} retry={refresh} />
     <Notice message={actions.error} />
     {loading && <Loading />}

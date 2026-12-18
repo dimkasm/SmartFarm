@@ -1,7 +1,7 @@
 from collections import deque
 from datetime import datetime, timezone
 from math import ceil
-from secrets import compare_digest
+from secrets import compare_digest, token_urlsafe
 from threading import Lock
 from time import monotonic
 
@@ -48,7 +48,8 @@ class OperatorAuth:
             raise ApiError(401, "INVALID_CREDENTIALS", "Неверное имя пользователя или пароль.")
         issued = int(datetime.now(timezone.utc).timestamp())
         return jwt.encode(
-            {"iss": ISSUER, "aud": AUDIENCE, "sub": SUBJECT, "iat": issued, "exp": issued + TOKEN_TTL},
+            {"iss": ISSUER, "aud": AUDIENCE, "sub": SUBJECT, "iat": issued, "exp": issued + TOKEN_TTL,
+             "jti": token_urlsafe(16)},
             self.settings.jwt_key, algorithm="HS256", headers={"typ": TOKEN_TYPE},
         )
 

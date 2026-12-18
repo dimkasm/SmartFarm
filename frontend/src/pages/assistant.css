@@ -1,0 +1,72 @@
+.assistant-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(265px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+.assistant-side, .assistant-actions form { display: grid; gap: 12px; }
+.assistant-conversation { display: grid; gap: 12px; }
+.assistant-conversation .panel-head { margin: 0; align-items: center; }
+.assistant-thread-controls { gap: 6px; justify-content: flex-end; }
+.assistant-thread-controls .button { padding-inline: 8px; }
+.assistant-thread-controls .button[aria-pressed="true"] { color: var(--green); background: var(--accent-soft); }
+.assistant-prompts { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistant-prompts .button { white-space: normal; text-align: left; }
+.assistant-log {
+  min-width: 0;
+  max-height: min(60vh, 640px);
+  overflow: auto;
+  display: grid;
+  gap: 16px;
+  scrollbar-gutter: stable;
+}
+.assistant-exchange { display: grid; gap: 10px; min-width: 0; padding: 8px 6px 12px 0; }
+.assistant-question, .assistant-answer { line-height: 1.55; overflow-wrap: anywhere; max-width: 65ch; }
+.assistant-question {
+  justify-self: end; padding: 9px 13px; border-radius: var(--control-radius);
+  border: 1px solid var(--line); background: var(--surface-muted);
+}
+.assistant-answer { padding-inline: 2px; white-space: pre-line; }
+.assistant-reply { display: flex; align-items: start; gap: 8px; min-width: 0; }
+.assistant-avatar {
+  display: grid; place-items: center; flex: 0 0 34px; height: 34px;
+  border: 1px solid var(--control-line); border-radius: 12px;
+  background: var(--accent-soft); color: var(--green);
+}
+.assistant-avatar.thinking > svg { animation: assistant-sway 1.4s ease-in-out infinite; }
+@keyframes assistant-sway { 50% { transform: rotate(12deg) translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .assistant-avatar.thinking > svg { animation: none; } }
+.assistant-loading { color: var(--muted); padding-block: 8px; }
+.assistant-evidence { display: grid; gap: 0; list-style: none; margin: 0; padding: 0; }
+.assistant-evidence li { padding: 8px 2px; border-block-start: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+.assistant-evidence li svg { flex: 0 0 auto; }
+.assistant-reading {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px;
+  color: var(--muted); line-height: 1.5; font-variant-numeric: tabular-nums;
+}
+.assistant-reading strong { color: var(--ink); }
+.assistant-compose { display: flex; gap: 8px; align-items: end; }
+.assistant-compose textarea {
+  min-width: 0; flex: 1; resize: none; padding: 10px 12px; font: inherit; line-height: 1.55;
+  border: 1px solid var(--control-line); border-radius: var(--control-radius);
+  background: var(--surface-subtle); color: var(--ink);
+}
+.assistant-actions form { margin-top: 12px; padding-top: 12px; border-block-start: 1px solid var(--line); min-width: 0; }
+.assistant-actions select { text-overflow: ellipsis; }
+.assistant-actions .button { white-space: normal; }
+.assistant-proposal { background: var(--accent-soft); }
+.assistant-proposal strong, .assistant-proposal p, .assistant-proposal small { display: block; margin-bottom: 8px; }
+.assistant-receipt { display: grid; gap: 4px; }
+.zone-assistant { padding: clamp(12px, 2vw, 18px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.zone-assistant-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.zone-assistant-head h2 { font-size: 1.1rem; }
+.zone-assistant-head p { margin-top: 4px; color: var(--muted); line-height: 1.5; }
+.zone-assistant > div:not([hidden]) > .assistant-layout { margin-top: 12px; }
+.zone-assistant .assistant-actions > .text-link { margin-top: 8px; }
+@media (max-width: 960px) { .assistant-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .assistant-compose { flex-direction: column; align-items: stretch; }
+  .assistant-compose textarea { font-size: 16px; }
+  .assistant-conversation .panel-head { flex-wrap: wrap; }
+  .assistant-thread-controls { justify-content: flex-start; }
+}

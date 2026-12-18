@@ -1,5 +1,6 @@
 import { Check, ChevronsUpDown, CircleUserRound, Layers2, MapPinned, Menu, PanelLeftClose, PanelLeftOpen, Search, Sprout, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { Features } from '../api/features'
 import type { Farm } from '../api/types'
 import { searchMatches } from '../farmModel'
 import { currentLocation } from '../navigation'
@@ -9,8 +10,8 @@ import { Link } from './ui'
 
 type ObjectLink = { id: number; zone: string; house: string; farm: Farm }
 
-export function WorkspaceNav({ path, current, farms, scope, active, starred, recent, username }: {
-  path: string; current: string; farms: Farm[]; scope: string; active?: number; starred: number[]; recent: number[]; username: string
+export function WorkspaceNav({ path, current, farms, scope, active, starred, recent, username, features }: {
+  path: string; current: string; farms: Farm[]; scope: string; active?: number; starred: number[]; recent: number[]; username: string; features?: Features
 }) {
   const [collapsed, setCollapsed] = usePreference('smartfarm.nav.collapsed', false, isBoolean)
   const [mobilePath, setMobilePath] = useState<string>()
@@ -118,7 +119,7 @@ export function WorkspaceNav({ path, current, farms, scope, active, starred, rec
           </div>
         </div>
         <nav aria-label="Разделы SmartFarm">
-          {sections.map(({ path: href, label, Icon }) => <Link key={href} href={href}
+          {sections.filter(({ feature }) => !feature || features?.[feature]).map(({ path: href, label, Icon }) => <Link key={href} href={href}
             onClick={() => setMobilePath(undefined)} title={label} aria-label={href === '/alerts' && active ? `События, активных: ${active}` : label} aria-current={current === href ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" /><span>{label}</span>{href === '/alerts' && !!active && <small>{active}</small>}
           </Link>)}
