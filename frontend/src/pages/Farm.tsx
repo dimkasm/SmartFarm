@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, ChevronRight, LayoutGrid, ListFilter, Pencil, Plus, Search, Sprout, Trash2, Warehouse } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, mutate } from '../api/client'
 import { useAction, useResource } from '../api/hooks'
@@ -206,8 +206,9 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
 }) {
   const action = useAction()
   const [validation, setValidation] = useState<string>()
-  const nameInput = useRef<HTMLInputElement>(null)
   const [duplicateName, setDuplicateName] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
+  const nameError = useId()
   const current = edit.zone
 
   useLayoutEffect(() => {
@@ -226,8 +227,9 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
       try {
         await mutate(current ? `/zones/${current.id}` : '/zones', current ? 'PATCH' : 'POST', { name, ...fields })
       } catch (error) {
-        if (!current && error instanceof ApiError && error.status === 409
-          && error.code === 'DUPLICATE_NAME' && nameInput.current?.value.trim() === name) setDuplicateName(true)
+        if (error instanceof ApiError && error.code === 'DUPLICATE_NAME' && nameInput.current?.value.trim() === name) {
+          setDuplicateName(true)
+        }
         throw error
       }
     })
@@ -237,13 +239,13 @@ function EditDialog({ edit, greenhouses, close, refresh }: {
   return <Dialog title={current ? `Редактирование · ${current.name}` : 'Новая зона'} close={close}>
     <form className="stack" onSubmit={(event) => void submit(event)}>
       <Field label="Название"><input ref={nameInput} name="name" defaultValue={current?.name} required maxLength={100}
-        aria-invalid={duplicateName || undefined} aria-describedby={duplicateName ? 'zone-name-error' : undefined}
+        aria-invalid={duplicateName || undefined} aria-describedby={duplicateName ? nameError : undefined}
         onChange={() => { if (duplicateName) { setDuplicateName(false); action.clear() } }} /></Field>
       <div className="form-grid">
         {!current && <Field label="Теплица"><select aria-label="Теплица" name="greenhouse_id" defaultValue={edit.greenhouseId} required>{greenhouses.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}
         <Field label="Площадь, м²"><input name="area_m2" type="number" min="0.0001" step="0.0001" defaultValue={current?.area_m2} required /></Field>
       </div>
-      {duplicateName ? <div id="zone-name-error"><Notice message={action.error} /></div> : <Notice message={validation ?? action.error} />}
+      {duplicateName ? <div id={nameError}><Notice message={action.error} /></div> : <Notice message={validation ?? action.error} />}
       <div className="dialog-actions"><button type="button" className="button" onClick={close}>Отмена</button><button className="button primary" disabled={action.pending}>Сохранить</button></div>
     </form>
   </Dialog>
