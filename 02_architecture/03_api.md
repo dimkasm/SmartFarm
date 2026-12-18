@@ -29,7 +29,7 @@
 | POST `/greenhouses` | `{name,area_m2,zones:[{name,area_m2}]}` | 201 Greenhouse с созданными зонами |
 | PUT `/greenhouses/{id}` | Те же поля + `layout_version`. Существующие зоны передаются с `id` | Greenhouse. Сохраняет план одной транзакцией |
 | POST `/zones` | `{greenhouse_id,name,area_m2}` | Zone `{id,greenhouse_id,name,area_m2,active_planting_id}` |
-| PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone. Изменение площади сохраняет параметры ранее созданных посадок |
+| PATCH `/zones/{id}` | `{name?,area_m2?}` | Zone. Площадь можно обновить у зоны с историей. Действует ограничение общей площади теплицы |
 | DELETE `/zones/{id}` | — | 204; только без истории |
 | GET `/crops` | — | items Crop |
 | POST `/crops` | Crop без id | Crop |
@@ -65,7 +65,7 @@
 - В `GET /reports/zones` время каждого показания, сбора и расхода проверяется отдельно: `from <= время < to`. Для длительности работы оборудования учитывается только пересечение с периодом: остановка ровно в `from` не добавляет минут.
 
 ## DTO (обязательные поля)
-- Greenhouse: `id,name,area_m2,layout_version,zones`. Для прежних теплиц площадь может быть `null` до первого сохранения плана. В `zones` для каталога передаётся `has_history`. Сумма зон не превышает заданную площадь. Устаревший план возвращает 409 `LAYOUT_CHANGED`. Пересчёт площади сохраняет параметры ранее созданных посадок.
+- Greenhouse: `id,name,area_m2,layout_version,zones`. Для прежних теплиц площадь может быть `null` до первого сохранения плана. В `zones` для каталога передаётся `has_history`. Сумма зон не превышает заданную площадь. Устаревший план возвращает 409 `LAYOUT_CHANGED`. При PATCH зоны и PUT плана новая площадь используется для будущих посадок. Действующие и завершённые посадки сохраняют `area_m2_snapshot` и `expected_kg`. Урожайность в отчёте рассчитывается по снимку площади.
 - Crop: `id,name,crop_type,growth_days,yield_kg_m2,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
 - Planting: `id,zone_id,crop_id,crop_name,quantity,planted_at,expected_at,finished_at(nullable),status,expected_kg,area_m2_snapshot,moisture_min,moisture_target,moisture_max,temp_min,temp_target,temp_max`.
 - Equipment: `id,zone_id,kind,mode,is_on,manual_requested,power_kw,flow_l_min`. is_on derived, not separate source of truth.

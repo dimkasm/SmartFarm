@@ -5,7 +5,7 @@
 ## Словарь данных
 | Таблица | Поля (помимо id) | Ограничения/смысл |
 |---|---|---|
-| farms | name TEXT, water_price_per_l NUMERIC, energy_price_per_kwh NUMERIC | Уникальное название по `lower(btrim(name))`. Тарифы ≥ 0, значения по умолчанию 0.1 и 5. |
+| farms | name TEXT, water_price_per_l NUMERIC, energy_price_per_kwh NUMERIC | Уникальное название по `btrim(name)` с ICU-сравнением без учёта регистра. Тарифы ≥ 0, значения по умолчанию 0.1 и 5. |
 | greenhouses | farm_id FK farms, name TEXT, area_m2? NUMERIC, layout_version INT | UNIQUE(farm_id,name). Площадь отделена от суммы площадей зон. Версия растёт при записи плана или зоны. |
 | zones | greenhouse_id FK greenhouses, name TEXT, area_m2 NUMERIC | >0; UNIQUE(greenhouse_id,name) |
 | crops | name TEXT, crop_type TEXT, growth_days INT, yield_kg_m2 NUMERIC, moisture_min/target/max NUMERIC, temp_min/target/max NUMERIC | UNIQUE(name); days/yield >0; 0<=moisture_min<target<max<=100; temp_min<target<max |
@@ -60,11 +60,12 @@ CREATE INDEX ix_harvests_planting_time ON harvests(planting_id, harvested_at);
 
 ### Проверка NaN в NUMERIC
 
-[Миграция 007](../sql/migrations/007_numeric_nan.sql) добавляет восемь проверяемых при установке ограничений `ck_<таблица>_no_nan`. Для каждого поля ниже требуется `поле <> 'NaN'::numeric`. Поля в пределах одной таблицы соединены через `AND`.
+[Миграция 011](../sql/migrations/011_numeric_integrity.sql) устанавливает девять проверяемых ограничений `ck_<таблица>_no_nan`. На старой RC она сохраняет совпадающие ограничения из `007_numeric_nan.sql`. Для каждого поля ниже требуется `поле <> 'NaN'::numeric`. Поля в пределах одной таблицы соединены через `AND`.
 
 | Таблица | Поля |
 |---|---|
 | farms | water_price_per_l, energy_price_per_kwh |
+| greenhouses | area_m2, допускается NULL у прежнего плана |
 | zones | area_m2 |
 | crops | yield_kg_m2, temp_max |
 | plantings | expected_kg, area_m2_snapshot, temp_max |
@@ -73,12 +74,12 @@ CREATE INDEX ix_harvests_planting_time ON harvests(planting_id, harvested_at);
 | resource_movements | quantity, unit_price |
 | harvests | total_kg, waste_kg |
 
-Типы, масштаб, ключи и связи не меняются. Перед переносом нужна полная проверка восстановленной копии. При существующем NaN в этих полях миграция останавливается с `23514` и ничего не исправляет.
+Типы, масштаб, ключи и связи не меняются. Проверку восстановленной копии выполняют с [preflight 011](../sql/checks/preflight_011.sql). Если обнаружен NaN, установка останавливается с `23514` и сохраняет исходные данные.
 
 ## Хранимые процедуры и функции
 Все вызываются внутри транзакции после общего lock simulation_state (первый lock); сами не делают COMMIT.
-- `CALL refill_water(p_farm_id bigint, p_quantity numeric, p_operation_key text, p_at timestamptz)`: проверяет >0, проверяет существующий ключ и payload (farm, quantity, kind, direction; timestamp повторного HTTP-запроса игнорировать), записывает REFILL. Повтор идентичного ключа — no-op; другое содержимое — бизнес-конфликт. API затем читает баланс и movement по ключу.
-- `consume_water(p_farm_id bigint, p_run_id bigint, p_requested numeric, p_key text, p_at timestamptz) RETURNS numeric`: в 007 отклоняет `p_requested = 'NaN'::numeric` с `23514` до поиска по ключу и вычисления `LEAST`. Проверяет принадлежность запуска ферме и насосу; возвращает фактически списанный объем min(остаток, запрос). При 0 не пишет movement; при повторе идентичного ключа возвращает ранее списанный объем; детерминированный ключ тика включает farm/tick/run/kind. Вызывает INSERT WATER_L/USE с тарифом фермы. Worker использует возвращенный объем для модели.
+- `CALL refill_water(p_farm_id bigint, p_quantity numeric, p_operation_key text, p_at timestamptz)`: требует конечное положительное количество, проверяет существующий ключ и payload (farm, quantity, kind, direction; timestamp повторного HTTP-запроса игнорировать), записывает REFILL. Повтор идентичного ключа — no-op; другое содержимое — бизнес-конфликт. API затем читает баланс и movement по ключу.
+- `consume_water(p_farm_id bigint, p_run_id bigint, p_requested numeric, p_key text, p_at timestamptz) RETURNS numeric`: отклоняет NULL, NaN, бесконечности и неположительные аргументы с `23514` до поиска по ключу и вычисления `LEAST`. Проверяет принадлежность запуска ферме и насосу; возвращает фактически списанный объем min(остаток, запрос). При 0 не пишет movement; при повторе идентичного ключа возвращает ранее списанный объем; детерминированный ключ тика включает farm/tick/run/kind. Вызывает INSERT WATER_L/USE с тарифом фермы. Worker использует возвращенный объем для модели.
 - `CALL finish_planting(p_planting_id bigint, p_at timestamptz)`: проверяет `ACTIVE` и завершает посадку (`FINISHED`, `finished_at = p_at`), в том числе без сборов. API читает результат. По [контракту тика](../specs/001-smartfarm-mvp/contracts/tick.md) завершение относится к активной посадке. В [миграции 005](../sql/migrations/005_planting_finish.sql) действия разделены так:
   - **По посадке** закрываются только открытые запуски (`planting_id = p_planting_id AND ended_at IS NULL`): `ended_at = p_at`, `end_reason = 'PLANTING_FINISHED'`. Запуски других посадок, уже закрытые запуски, показания и сборы не меняются.
   - **По зоне этой посадки** сбрасываются ручные запросы оборудования (`manual_requested = false`); незакрытые события `LOW_MOISTURE` и `HIGH_TEMP` получают `RESOLVED` и `resolved_at = p_at`. Другие коды событий процедура не меняет.
@@ -97,4 +98,4 @@ CREATE INDEX ix_harvests_planting_time ON harvests(planting_id, harvested_at);
 ## Seed и восстановление
 Seed одной фермы: 2 теплицы, зоны A/B/C/D, площади 50/50/40/40 м², crops Tomato/Cucumber/Lettuce с условными профилями (Tomato moisture 55/65/75, temp 20/25/28, 90 дней, 3 кг/м²; Cucumber 60/72/85, temp 21/26/30, 60 дней, 4; Lettuce 50/65/80, temp 15/20/24, 35 дней, 2). A=Tomato, B=Cucumber, C=Lettuce, D свободна. Seed при времени 2026-01-01T08:00:00Z, tick=0 PAUSED. Вода 180 через REFILL; цены 0.1 ₽/л, 5 ₽/кВт·ч; initial zone states A=26°C/35%, B=32°C/70%, C=20°C/65%, D=24°C/65%. Измерения на t0. Явно документировать reset; генератор нагрузочной истории не смешивать с golden demo. Все параметры синтетические.
 
-Миграция `009_farms.sql` добавляет индекс имени и начальные значения тарифов и модельного времени для новых записей. Новая ферма создаётся вместе с собственной строкой `simulation_state` на паузе и `resource_balances` с 0 л. Существующие связи и записи сохраняются. ID теплиц и зон глобальны, названия теплиц уникальны в пределах фермы. В отчётах незакрытые запуски ограничиваются часами своей фермы.
+Миграция `009_farms.sql` задаёт начальные значения тарифов и модельного времени. Миграция 012 заменяет индекс 009 на `uq_farm_name` с ICU-коллацией `und-u-ks-level2`. Установка требует PostgreSQL 16 с ICU. Новая ферма создаётся вместе с собственной строкой `simulation_state` на паузе и `resource_balances` с 0 л. Существующие связи и записи сохраняются. ID теплиц и зон глобальны, названия теплиц уникальны в пределах фермы. В отчётах незакрытые запуски ограничиваются часами своей фермы.
