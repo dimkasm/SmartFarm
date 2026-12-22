@@ -12,6 +12,7 @@ import { Login } from './pages/Login'
 import { FarmPage } from './pages/Farm'
 import { FarmsPage } from './pages/Farms'
 import { Reports } from './pages/Reports'
+import { ClimateArchive } from './pages/ClimateArchive'
 import { ResourcesPage } from './pages/Resources'
 import { ZonePage } from './pages/Zone'
 import { Appearance } from './pages/Appearance'
@@ -173,15 +174,22 @@ function WorkspacePage({ dashboard, path, search, zoneId, houseId, farms, active
   }
   if (path === '/alerts') return <Alerts key={search.get('event') ?? search.get('zone') ?? ''} zones={zones} farms={inScope} allFarms={allFarms} query={search} refreshOverview={dashboard.refresh} />
   if (path === '/resources' || path === '/reports') {
-    if (allFarms) return <>
-      <PageTitle title={path === '/resources' ? 'Ресурсы' : 'Отчёты'} />
-      <Panel title="Выберите ферму">
-        <div className="row">{farms.map((farm) => <Link key={farm.id} href={linkToFarm(path, farm.id)} className="button">{farm.name}</Link>)}</div>
-      </Panel>
+    const chooseFarm = <Panel title="Выберите ферму">
+      <div className="row">{farms.map((farm) => <Link key={farm.id} href={linkToFarm(path, farm.id)} className="button">{farm.name}</Link>)}</div>
+    </Panel>
+    const notice = <Notice message={dashboard.error} retry={dashboard.refresh} stale={!!data} />
+    if (path === '/resources') return allFarms ? <><PageTitle title="Ресурсы" />{chooseFarm}</>
+      : <>{notice}<ResourcesPage farmId={activeFarm?.id} defaultFarmId={defaultFarm?.id} simulatedAt={sim?.simulated_at} zones={zones} refreshOverview={dashboard.refresh} /></>
+    const archive = search.get('tab') === 'climate'
+    return <>
+      <PageTitle title="Отчёты" />
+      <div className="tabs" role="group" aria-label="Источник отчёта">
+        <button aria-pressed={!archive} onClick={() => changeSearch({ tab: '' })}>Симуляция</button>
+        <button aria-pressed={archive} onClick={() => changeSearch({ tab: 'climate' })}>Климатический архив</button>
+      </div>
+      {archive ? <ClimateArchive /> : allFarms ? chooseFarm : <>{notice}
+        <Reports farmId={activeFarm?.id} simulatedAt={sim?.simulated_at} zones={zones} showBriefing={showBriefing} /></>}
     </>
-    return <><Notice message={dashboard.error} retry={dashboard.refresh} stale={!!data} />
-      {path === '/resources' ? <ResourcesPage farmId={activeFarm?.id} defaultFarmId={defaultFarm?.id} simulatedAt={sim?.simulated_at} zones={zones} refreshOverview={dashboard.refresh} />
-      : <Reports farmId={activeFarm?.id} simulatedAt={sim?.simulated_at} zones={zones} showBriefing={showBriefing} />}</>
   }
   return <><PageTitle title="Страница не найдена" /><Empty title="Проверьте адрес" /><Link className="button" href={scope === 'all' ? '/?farm=all' : '/'}>Вернуться к обзору</Link></>
 }

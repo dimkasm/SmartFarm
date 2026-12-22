@@ -18,7 +18,7 @@ def test_openapi_describes_success_and_error_bodies():
         for path, methods in schema["paths"].items()
         for verb, operation in methods.items()
     }
-    assert len(operations) == 49
+    assert len(operations) == 50
     for (verb, path), operation in operations.items():
         answers = operation["responses"]
         success, = [status for status in answers if status.startswith("2")]

@@ -1,0 +1,30 @@
+.archive { grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums; }
+.archive .panel-head, .archive-caption { flex-wrap: wrap; }
+.archive-filter { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.archive-filter label { flex: 1 1 190px; }
+.archive-filter label:last-of-type { flex-basis: 130px; }
+.archive [role=alert] { margin-top: 10px; color: var(--bad-ink); }
+.archive-caption, .archive-scale { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; color: var(--muted); font-size: 13px; }
+.archive-caption strong { color: var(--ink); }
+.archive-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr)); gap: 12px; }
+.archive-summary button { display: grid; gap: 5px; align-content: space-between; text-align: left; color: var(--ink); background: var(--surface); padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); }
+.archive-summary button:hover { background: var(--surface-hover); }
+.archive-summary button[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.archive-summary strong { font-size: 26px; font-weight: 640; color: var(--green); }
+.archive-summary strong small { font-weight: 500; }
+.archive-summary span { font-size: 13px; font-weight: 620; }
+.archive-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 12px 0; }
+.archive-axis { display: flex; flex-direction: column; justify-content: space-between; text-align: right; margin-block: -7px; color: var(--muted); font-size: 12px; }
+.archive-plot { height: 205px; position: relative; }
+.archive-plot input, .archive-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.archive-plot input { opacity: 0; cursor: crosshair; margin: 0; padding: 0; }
+.archive-plot:focus-within { outline: 2px solid var(--green); outline-offset: 3px; }
+.archive-plot i { position: absolute; transform: translate(-50%, -50%); background: var(--green); border: 2px solid var(--surface); border-radius: 50%; width: 12px; height: 12px; }
+.archive-scale { grid-column: 2; font-size: 11px; }
+.archive-scale span:last-child:not(:first-child) { text-align: right; }
+.archive-chart .archive-caption { grid-column: 1 / -1; background: var(--surface-subtle); padding: 10px; border-radius: var(--control-radius); justify-content: flex-start; gap: 8px 18px; }
+@media (max-width: 600px) {
+  .archive .panel-head .field, .archive-filter .button { width: 100%; }
+  .archive .panel-head .field select { font-size: 13px; }
+  .archive-filter input { max-width: 100%; }
+}
