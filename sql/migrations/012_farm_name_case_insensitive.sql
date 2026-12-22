@@ -28,11 +28,12 @@ BEGIN
 
     IF NOT EXISTS (
         SELECT 1
-        FROM pg_catalog.pg_collation
+        FROM pg_catalog.pg_collation AS c
         WHERE oid = 'public.smartfarm_farm_name_ci'::regcollation
           AND collprovider = 'i'
           AND NOT collisdeterministic
-          AND colliculocale = 'und-u-ks-level2'
+          -- PostgreSQL 17 renamed colliculocale to colllocale.
+          AND coalesce(to_jsonb(c)->>'colllocale', to_jsonb(c)->>'colliculocale') = 'und-u-ks-level2'
           AND collicurules IS NULL
           AND collversion = pg_catalog.pg_collation_actual_version(oid)
     ) THEN
