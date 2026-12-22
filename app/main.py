@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Match
 
-from app.api import assistant, auth, briefing, controls, farm, health, monitoring, plantings, profile, resources
+from app.api import assistant, auth, briefing, climate_archive, controls, farm, health, monitoring, plantings, profile, resources
 from app.auth import OperatorAuth, bearer, require_operator
 from app.errors import ApiError, error_responses, invalid, missing, register_handlers, respond
 from app.settings import AuthSettings, briefing_reading_max_age_minutes, database_url
@@ -78,7 +78,7 @@ def create_app():
         prefix=API, dependencies=[Depends(require_operator), Depends(validate_farm_selection)],
         responses=error_responses(401, 422, 500, 503),
     )
-    for module in (monitoring, controls, farm, plantings, resources, briefing, assistant, profile):
+    for module in (monitoring, controls, farm, plantings, resources, climate_archive, briefing, assistant, profile):
         protected.include_router(module.router)
     app.include_router(protected)
 

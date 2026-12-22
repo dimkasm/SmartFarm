@@ -128,6 +128,8 @@ SELECT jsonb_build_object(
     'source_doi', r.source_doi,
     'license', r.license,
     'timezone', r.timezone,
+    'first_reading', (SELECT min(recorded_at) FROM archive.climate_measurements WHERE source_key = r.source_key),
+    'last_reading', (SELECT max(recorded_at) FROM archive.climate_measurements WHERE source_key = r.source_key),
     'from', r.from_at,
     'to', r.to_at,
     'bucket', r.bucket,

@@ -1,6 +1,8 @@
 """Load the complete normalized Cartagena archive using PostgreSQL COPY."""
 
 import argparse
+import gzip
+import hashlib
 from datetime import datetime
 import os
 from pathlib import Path
@@ -9,6 +11,8 @@ import sys
 import psycopg
 from psycopg import sql
 
+BUNDLE = Path(__file__).resolve().parents[1] / "sql/data/Cartagena_comp0_raw.csv.gz"
+RAW_SHA256 = "4f8b8d5ab6849fe5fb062928cd2cf44addddcd0d5b8d084d2e9be465d19cc5cc"
 SOURCE_KEY = "cartagena_comp0"
 EXPECTED_ROWS = 1_046_878
 FIRST_READING = datetime(2024, 3, 6, 17, 51)
@@ -40,6 +44,19 @@ def load_stage(db, source_dsn, csv_path):
     copy_in = sql.SQL(
         r"COPY pg_temp.cartagena_stage ({}) FROM STDIN (FORMAT csv, HEADER MATCH, NULL E'\\N')"
     ).format(COLUMN_LIST)
+
+    # The published CSV has the same column order, but empty fields denote NULL.
+    # Check every byte of the uncompressed release before committing any rows.
+    if csv_path == BUNDLE:
+        digest = hashlib.sha256()
+        raw_copy = sql.SQL("COPY pg_temp.cartagena_stage ({}) FROM STDIN (FORMAT csv, HEADER)").format(COLUMN_LIST)
+        with gzip.open(BUNDLE, "rb") as stream, db.cursor().copy(raw_copy) as upload:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+                upload.write(block)
+        if digest.hexdigest() != RAW_SHA256:
+            raise ValueError("Unexpected Cartagena CSV checksum.")
+        return
 
     with db.cursor().copy(copy_in) as upload:
         if csv_path is not None:
@@ -130,15 +147,28 @@ def import_archive(destination_dsn, source_dsn, csv_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path, help="Local normalized PostgreSQL COPY CSV")
+    parser.add_argument("--bundled", action="store_true", help="Load the bundled CC BY 4.0 raw CSV")
+    parser.add_argument("--if-empty", action="store_true", help="Skip automatic import for an existing archive")
     args = parser.parse_args()
     destination_dsn = os.getenv("CARTAGENA_DEST_DSN")
     source_dsn = os.getenv("CARTAGENA_SOURCE_DSN")
+    if args.bundled:
+        if args.csv or source_dsn:
+            parser.error("--bundled cannot be combined with another source.")
+        args.csv = BUNDLE
+        destination_dsn = destination_dsn or os.getenv("DATABASE_URL")
     if not destination_dsn:
         parser.error("Set CARTAGENA_DEST_DSN.")
     if bool(source_dsn) == (args.csv is not None):
         parser.error("Set CARTAGENA_SOURCE_DSN or pass --csv, using exactly one source.")
 
     try:
+        if args.if_empty:
+            with psycopg.connect(destination_dsn) as db:
+                if db.execute("SELECT 1 FROM archive.climate_measurements WHERE source_key = %s LIMIT 1",
+                              (SOURCE_KEY,)).fetchone():
+                    print(f"{SOURCE_KEY}: archive already present")
+                    return 0
         rows, inserted = import_archive(destination_dsn, source_dsn, args.csv)
     except psycopg.Error as error:
         print(f"Import failed: {error.diag.message_primary or type(error).__name__}", file=sys.stderr)

@@ -2,7 +2,19 @@
 
 Миграция `013_climate_archive.sql` создаёт `archive.climate_sources` и `archive.climate_measurements`, а также регистрирует источник `cartagena_comp0`. Метки времени хранятся как `timestamp without time zone`, метаданные `timezone` содержат SQL `NULL`. Метаданные источника — Картахена, Испания, секция `0`, лицензия CC BY 4.0. [Carlavilla-Lázaro et al., Multi-Site Greenhouse Climate Dataset (Spain)](https://doi.org/10.5281/zenodo.21037154)
 
-## Запуск
+## Встроенный архив
+
+При запуске через Docker Compose скрипт `scripts/start_backend.sh` после миграций и seed загружает [сжатый исходный файл](../sql/data/README.md) в пустой архив. Сеть и доступ к лабораторной БД для этого не нужны. При повторном старте существующие записи сохраняются. Если импорт не удался, обычные отчёты остаются доступны. Причину можно увидеть через `docker compose logs backend`.
+
+Для сверки всех строк и дозагрузки отсутствующих записей выполните команду в работающем проекте.
+
+```sh
+docker compose exec backend python -m scripts.import_cartagena_archive --bundled
+```
+
+При локальном запуске без Compose используйте `python -m scripts.import_cartagena_archive --bundled` после миграций с настроенным `DATABASE_URL`. Для отдельной целевой БД можно задать `CARTAGENA_DEST_DSN`. Уберите `CARTAGENA_SOURCE_DSN`, если он задан. Импорт проверяет SHA-256 исходного CSV перед фиксацией транзакции. При расхождении существующих значений операция откатывается.
+
+## Альтернативный импорт из лабораторной БД
 
 Выполните из корня репозитория в окружении с зависимостями SmartFarm и PostgreSQL 16. Для подключения используйте сервисы libpq в `~/.pg_service.conf` и храните пароль в `~/.pgpass` с правами `0600`. Ниже использованы условные имена сервисов. Лабораторному подключению достаточно `USAGE` на `lab` и `SELECT` на `lab.cartagena_measurements`. Импорт в целевую БД выполняет владелец архива, например роль, применившая миграцию.
 

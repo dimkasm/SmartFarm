@@ -6,7 +6,7 @@ import type { FarmBriefingData, Items, PlantingReport, ReportTotals, ZoneOvervie
 import { PeriodFilter } from '../components/PeriodFilter'
 import { recentPeriod } from '../period'
 import type { Period } from '../period'
-import { Badge, Empty, Field, Link, Loading, Notice, PageTitle, Panel } from '../components/ui'
+import { Badge, Empty, Field, Link, Loading, Notice, Panel } from '../components/ui'
 import { zonePath } from '../farmModel'
 import { number, timestamp } from '../format'
 import { linkToFarm } from '../workspaceRoutes'
@@ -32,7 +32,6 @@ export function Reports({ farmId, simulatedAt, zones, showBriefing }: {
   ]
 
   return <>
-    <PageTitle title="Отчёты" />
     <div className="stack report-layout">
       <Panel className="report-period">
         {period ? <PeriodFilter period={period} onApply={setSelection}>

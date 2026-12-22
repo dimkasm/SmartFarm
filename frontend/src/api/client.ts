@@ -42,7 +42,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const options = { ...init, headers, signal }
   const url = new URL(path, location.origin)
   const farm = new URLSearchParams(location.search).get('farm')
-  if (farm && !publicRoute && !/^\/farms(?:\/|$)/.test(url.pathname) && !url.searchParams.has('farm')) {
+  if (farm && !publicRoute && url.pathname !== '/reports/climate-archive' && !/^\/farms(?:\/|$)/.test(url.pathname) && !url.searchParams.has('farm')) {
     url.searchParams.set('farm', farm)
   }
   const scopedPath = url.pathname + url.search
